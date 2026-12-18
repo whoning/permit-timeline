@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>건폐율·용적률 1차 검산기 — spec v0.1 (서울특별시 기준)</title>
+<style>
+:root{
+  --bg:#eef1f5; --paper:#ffffff; --ink:#14202e; --muted:#5a6674;
+  --line:#d5dce5; --line-soft:#e6ebf1;
+  --navy:#1d4e89; --navy-dark:#12355f; --navy-soft:#e8f0f9;
+  --green:#0f6b3f; --green-bg:#e6f4ec; --green-line:#9fd3b4;
+  --blue:#1c4f9c; --blue-bg:#e4eefb; --blue-line:#a9c5e8;
+  --orange:#8a4b00; --orange-bg:#fff0d6; --orange-line:#e7bd72;
+  --red:#a5231b; --red-bg:#fdecea; --red-line:#e8b0aa;
+  --amber-card:#fff8ec; --amber-line:#d8962b; --amber-dark:#7a4500;
+  --teal:#0b5a63; --teal-bg:#e9f6f7; --teal-line:#8fc6cb;
+  --radius:14px;
+  --font:"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;}
+.page{max-width:1140px;margin:0 auto;padding:22px 20px calc(48px + env(safe-area-inset-bottom));}
+
+/* ---------- 문서 머리 ---------- */
+.doc-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap;}
+.doc-title{margin:0;font-size:23px;font-weight:800;letter-spacing:-.01em;color:#102339;}
+.doc-title .ver{font-size:11.5px;font-weight:700;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:6px;letter-spacing:.02em;}
+.doc-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px;}
+.doc-meta{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.5;}
+
+/* ---------- 상단 고정 배너 ---------- */
+.sticky-header{position:sticky;top:0;z-index:70;margin-bottom:16px;}
+.top-banner{display:flex;align-items:center;gap:10px;background:#182a3d;color:#fff;padding:10px 16px;border-radius:12px 12px 0 0;font-weight:800;font-size:14px;letter-spacing:-.005em;flex-wrap:wrap;}
+.tb-icon{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#f2b134;color:#3a2600;font-weight:900;justify-content:center;align-items:center;font-size:12px;flex:none;}
+.tb-sub{font-weight:600;font-size:11.5px;color:#c9d6e4;margin-left:auto;}
+.summary-bar{display:flex;align-items:flex-start;gap:10px;background:#f8fafc;border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:8px 14px 9px;box-shadow:0 4px 14px rgba(20,32,46,.08);}
+.summary-label{font-size:11.5px;font-weight:800;color:var(--navy);white-space:nowrap;padding-top:3px;letter-spacing:.01em;}
+.chips{display:flex;flex-wrap:wrap;gap:5px 6px;}
+.chip{display:inline-flex;align-items:center;background:#e9eef5;border:1px solid #cbd6e3;color:#22364d;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;white-space:nowrap;}
+.chip.warn{background:var(--red-bg);border-color:var(--red-line);color:var(--red);}
+.chip.ok{background:var(--green-bg);border-color:var(--green-line);color:var(--green);}
+
+/* ---------- 카드 공통 ---------- */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 22px rgba(20,32,46,.05);}
+.section-card{padding:18px 22px 22px;margin-bottom:16px;}
+.section-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid var(--line-soft);}
+.section-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.step-no{font-size:11px;font-weight:800;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;letter-spacing:.03em;white-space:nowrap;}
+.section-note{font-size:11.5px;color:var(--muted);margin-left:auto;}
+.scope-tag{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;color:#7a4500;background:#fff0d6;border:1px solid #e7bd72;border-radius:999px;padding:1px 9px;letter-spacing:.02em;white-space:nowrap;}
+
+/* ---------- 프리셋 ---------- */
+.preset-bar{display:flex;flex-direction:column;gap:8px;background:#f4f7fb;border:1px solid var(--line-soft);border-radius:11px;padding:10px 12px;margin-bottom:16px;}
+.preset-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+.preset-label{font-size:12px;font-weight:800;color:var(--navy);white-space:nowrap;}
+.preset-select{height:33px;border:1px solid #bccad9;border-radius:8px;background:#fff;padding:0 8px;font-family:inherit;font-size:12.5px;flex:1 1 380px;max-width:680px;color:var(--ink);}
+.preset-buttons{display:flex;flex-wrap:wrap;gap:4px;}
+.preset-buttons button{border:1px solid #c3cfdd;background:#fff;color:#2a3d52;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.7;}
+.preset-buttons button:hover{background:#eaf1f9;}
+.preset-buttons button.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+
+/* ---------- 입력 ---------- */
+.sub-block{border:1px solid var(--line-soft);border-radius:12px;padding:12px 16px 13px;margin:0 0 13px;min-width:0;}
+.sub-block legend{font-weight:800;font-size:13.5px;padding:0 6px;color:#1c2f45;}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px;}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.field > label,.field-label{font-size:11.5px;font-weight:800;color:#3c5068;letter-spacing:.01em;}
+.field .hint{font-size:11px;color:var(--muted);font-weight:600;}
+.req{display:inline-block;font-size:9.5px;font-weight:800;color:#fff;background:var(--navy);border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:middle;letter-spacing:.02em;}
+input[type=text],select{font-family:inherit;font-size:13px;color:var(--ink);}
+input[type=text]{height:35px;border:1.5px solid #c5d0dd;border-radius:8px;padding:0 10px;background:#fff;width:100%;}
+select{height:35px;border:1.5px solid #c5d0dd;border-radius:8px;padding:0 8px;background:#fff;width:100%;}
+select:disabled,input[type=text]:disabled{background:#eff3f8;color:#9aa9ba;border-color:#dbe3ec;cursor:not-allowed;}
+input[type=text]:focus,select:focus,button:focus-visible{outline:2px solid #3c7cc4;outline-offset:1px;}
+.area-wrap{display:flex;align-items:center;gap:6px;}
+.area-wrap input{width:150px;flex:none;}
+.unit{font-size:12px;color:var(--muted);white-space:nowrap;}
+.segmented{display:flex;flex-wrap:wrap;gap:6px;}
+.segmented label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #c5d0dd;background:#fff;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700;cursor:pointer;color:#33465a;}
+.segmented input{accent-color:var(--navy);margin:0;}
+.segmented label:has(input:checked){border-color:var(--navy);background:var(--navy-soft);color:var(--navy-dark);}
+.check-label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#33465a;cursor:pointer;}
+.check-label input{accent-color:var(--navy);}
+
+/* 조건부 질문 */
+.conditional{border-top:1px dashed var(--line-soft);margin-top:12px;padding-top:12px;display:flex;flex-direction:column;gap:10px;}
+.cond-q{border:1px solid var(--blue-line);background:#f6faff;border-radius:11px;padding:10px 13px 11px;}
+.cond-note{display:inline-block;margin-top:5px;font-size:11.5px;font-weight:800;color:var(--teal);background:var(--teal-bg);border:1px solid var(--teal-line);border-radius:7px;padding:2px 9px;line-height:1.6;}
+
+/* 실행 버튼 + 인라인 안내 */
+.action-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px;}
+.btn{border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:8px 18px;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;}
+.btn:hover{background:var(--navy-dark);}
+.btn.ghost{background:#fff;color:var(--navy);}
+.cond-pending{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#7a4500;background:var(--amber-card);border:1px solid var(--amber-line);border-radius:8px;padding:4px 11px;line-height:1.55;}
+
+/* ---------- 결과 ---------- */
+.result-meta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:10px;}
+.zone-summary{font-size:12.5px;font-weight:800;color:#17304c;background:var(--navy-soft);border:1px solid #c3d5e8;border-radius:8px;padding:3px 10px;}
+.cond-summary{font-size:11.5px;font-weight:600;color:#3c5068;display:flex;flex-wrap:wrap;gap:4px 6px;}
+.cond-chip{display:inline-flex;align-items:center;background:#f1f4f8;border:1px solid #cfd8e3;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;color:#33465a;}
+.cond-chip.missing{background:var(--amber-card);border-color:var(--amber-line);color:var(--amber-dark);}
+.cond-chip.unknown{background:var(--teal-bg);border-color:var(--teal-line);color:var(--teal);}
+
+.result-rows{display:flex;flex-direction:column;gap:8px;}
+.result-head-row{display:grid;grid-template-columns:104px minmax(170px,1.35fr) 112px 66px 132px 118px minmax(118px,1fr);gap:6px 8px;padding:0 12px 2px;font-size:11px;font-weight:800;color:#5a6b80;}
+.result-row{display:grid;grid-template-columns:104px minmax(170px,1.35fr) 112px 66px 132px 118px minmax(118px,1fr);gap:6px 8px;align-items:start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fbfcfe;}
+.result-row[data-status="적합"]{border-color:var(--green-line);background:#f7fcf9;}
+.result-row[data-status="상한 초과"]{border-color:var(--red-line);background:#fff8f7;}
+.result-row[data-status="별도 검토"]{border-color:var(--orange-line);background:#fffaf1;}
+.result-row[data-status="미확정"]{border-color:var(--teal-line);background:#f5fbfb;}
+.result-row[data-status="입력 오류"]{border-color:#c9b3c9;background:#fbf7fb;border-style:dashed;}
+.cell{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.cell-label{display:none;font-size:10px;font-weight:800;color:#6b7c8f;letter-spacing:.01em;}
+.metric-name{font-size:15px;font-weight:900;color:#102339;line-height:1.3;}
+.metric-formula{font-size:10.5px;color:var(--muted);font-weight:600;line-height:1.4;}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:800;border:1.5px solid;white-space:nowrap;width:fit-content;line-height:1.5;}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
+.badge.status-ok{color:var(--green);background:var(--green-bg);border-color:var(--green-line);}
+.badge.status-exceed{color:var(--red);background:var(--red-bg);border-color:var(--red-line);}
+.badge.status-review{color:var(--orange);background:var(--orange-bg);border-color:var(--orange-line);}
+.badge.status-undetermined{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-line);}
+.badge.status-error{color:#6d246d;background:#f6eaf6;border-color:#cfb2cf;border-style:dashed;}
+.reason-short{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;color:#5c3a00;background:#fff3d9;border:1px solid #e3bf7a;border-radius:6px;padding:1px 7px;line-height:1.55;}
+.value-main{font-size:14.5px;font-weight:800;color:#0f2f55;letter-spacing:-.01em;}
+.value-exact{font-size:10px;color:var(--muted);font-weight:600;line-height:1.4;word-break:break-all;}
+.cell .empty,.cell .empty-empty{font-size:14px;font-weight:800;color:#8b97a6;}
+.margin-box{display:inline-flex;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:13px;}
+.margin-dir{display:inline-block;font-size:10.5px;font-weight:800;border-radius:5px;padding:0 6px;line-height:1.7;white-space:nowrap;}
+.margin-dir.ok{color:var(--green);background:var(--green-bg);border:1px solid var(--green-line);}
+.margin-dir.over{color:var(--red);background:var(--red-bg);border:1px solid var(--red-line);}
+.margin-val{font-weight:800;color:#0f2f55;}
+.row-reason{grid-column:1 / -1;font-size:12px;font-weight:700;color:#5c3a00;background:#fff7e6;border-left:4px solid #d8962b;border-radius:0 7px 7px 0;padding:5px 10px;line-height:1.6;}
+.result-row[data-status="미확정"] .row-reason{color:#0b4a51;background:#eef8f9;border-left-color:var(--teal);}
+.result-row[data-status="입력 오류"] .row-reason{color:#5a1f5a;background:#f9f0f9;border-left-color:#a86aa8;}
+.article-text{font-size:11px;font-weight:700;color:#33465a;line-height:1.5;}
+
+.rounding-note{margin:8px 2px 0;font-size:12px;font-weight:700;color:#4f3a12;background:#fff8ec;border:1px solid var(--amber-line);border-radius:8px;padding:6px 11px;line-height:1.55;}
+
+.result-legend{margin:10px 2px 0;font-size:11px;color:var(--muted);line-height:1.6;}
+
+/* 별도 검토·범위 카드 */
+.scope-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#2c3e52;}
+.scope-list b{color:#17304c;}
+.scope-table-wrap{margin-top:12px;overflow-x:auto;border:1px solid var(--line);border-radius:10px;}
+.cap-table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px;}
+.cap-table caption{text-align:left;font-size:11.5px;font-weight:800;color:#5a6b80;padding:8px 11px 5px;background:#f8fafc;}
+.cap-table th{background:#eef3f9;color:#31465e;font-size:11px;font-weight:800;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.cap-table td{padding:6px 10px;border-bottom:1px solid var(--line-soft);}
+.cap-table tr:last-child td{border-bottom:none;}
+.cap-table .cnote{font-size:10.5px;color:#7a4500;font-weight:700;}
+
+.provenance-footer{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line-soft);font-size:11px;color:var(--muted);line-height:1.65;}
+.prov-spec{font-weight:800;color:#33465a;}
+.page-foot{margin:16px 2px 0;font-size:11px;color:var(--muted);line-height:1.65;text-align:center;}
+
+/* ---------- 모바일 ---------- */
+@media (max-width:900px){
+  .page{padding:16px 12px calc(40px + env(safe-area-inset-bottom));}
+  .doc-title{font-size:20px;}
+  .doc-meta{text-align:left;}
+  .section-card{padding:14px 13px 16px;}
+  .section-note{margin-left:0;flex-basis:100%;}
+  .result-head-row{display:none;}
+  .result-row{display:block;padding:11px 12px;}
+  .result-row .cell{flex-direction:row;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line-soft);}
+  .result-row .cell:last-of-type{border-bottom:none;}
+  .cell-label{display:inline-flex;flex:0 0 74px;font-size:10.5px;}
+  .cell.c-metric{flex-wrap:wrap;}
+  .cell.c-metric .metric-name{font-size:15px;}
+  .margin-box{gap:4px;}
+  .row-reason{margin-top:6px;}
+  .action-row{flex-direction:column;align-items:stretch;}
+  .cond-pending{align-self:flex-start;}
+  .area-wrap input{width:100%;}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="doc-head">
+    <div>
+      <h1 class="doc-title">건폐율·용적률 1차 검산기 <span class="ver">spec v0.1 · 프로토타입</span></h1>
+      <p class="doc-sub">서울특별시 기준 · 용도지역 16종 법정 상한 대조 · 단일 HTML/JS</p>
+    </div>
+    <div class="doc-meta">기준 확인일 2026-12-18<br>fixtures_v0.1.json 49케이스 내장</div>
+  </div>
+
+  <header class="sticky-header">
+    <div id="topBanner" class="top-banner" role="note">
+      <span class="tb-icon" aria-hidden="true">!</span>
+      <span id="topBannerText">서울특별시 기준 · 1차 참고 검산 · 확정 아님</span>
+      <span class="tb-sub">법령 최종 판단이 아닌 1차 검산 도구입니다.</span>
+    </div>
+    <div class="summary-bar">
+      <span class="summary-label">현재 입력 요약</span>
+      <div id="summaryChips" class="chips"></div>
+    </div>
+  </header>
+
+  <!-- ================= 구간 1 : 입력 · 검증 ================= -->
+  <section id="sectionInput" class="card section-card">
+    <div class="section-head">
+      <span class="step-no">구간 1</span>
+      <h2>입력 · 검증</h2>
+      <span class="section-note">입력이 바뀌면 즉시 재계산 · 조건부 질문은 용도지역 변경 시 초기화</span>
+    </div>
+
+    <div class="preset-bar">
+      <div class="preset-row">
+        <label class="preset-label" for="presetSelect">픽스처 프리셋 (49케이스)</label>
+        <select id="presetSelect" class="preset-select" aria-label="픽스처 프리셋 선택"></select>
+      </div>
+      <div class="preset-row"><div id="presetButtons" class="preset-buttons"></div></div>
+    </div>
+
+    <fieldset class="sub-block">
+      <legend>기본 조건</legend>
+      <div class="field-grid">
+        <div class="field">
+          <label for="zoneType">용도지역 <span class="req">필수</span></label>
+          <select id="zoneType" aria-label="용도지역">
+            <option value="">용도지역 선택</option>
+            <optgroup label="주거지역">
+              <option value="제1종전용주거지역">제1종전용주거지역 (건폐율 50% · 용적률 100%)</option>
+              <option value="제2종전용주거지역">제2종전용주거지역 (건폐율 40% · 용적률 120%)</option>
+              <option value="제1종일반주거지역">제1종일반주거지역 (건폐율 60% · 용적률 150%)</option>
+              <option value="제2종일반주거지역">제2종일반주거지역 (건폐율 60% · 용적률 200%)</option>
+              <option value="제3종일반주거지역">제3종일반주거지역 (건폐율 50% · 용적률 250%)</option>
+              <option value="준주거지역">준주거지역 (건폐율 60% · 용적률 400%)</option>
+            </optgroup>
+            <optgroup label="상업지역">
+              <option value="중심상업지역">중심상업지역 (건폐율 60% · 용적률 1,000%)</option>
+              <option value="일반상업지역">일반상업지역 (건폐율 60% · 용적률 800%)</option>
+              <option value="근린상업지역">근린상업지역 (건폐율 60% · 용적률 600%)</option>
+              <option value="유통상업지역">유통상업지역 (건폐율 60% · 용적률 600%)</option>
+            </optgroup>
+            <optgroup label="공업지역">
+              <option value="전용공업지역">전용공업지역 (건폐율 60% · 용적률 200%)</option>
+              <option value="일반공업지역">일반공업지역 (건폐율 60% · 용적률 200%)</option>
+              <option value="준공업지역">준공업지역 (건폐율 60% · 용적률 400%)</option>
+            </optgroup>
+            <optgroup label="녹지지역">
+              <option value="보전녹지지역">보전녹지지역 (건폐율 20% · 용적률 50%)</option>
+              <option value="생산녹지지역">생산녹지지역 (건폐율 20% · 용적률 50%)</option>
+              <option value="자연녹지지역">자연녹지지역 (건폐율 20% · 용적률 50%)</option>
+            </optgroup>
+            <optgroup label="그 밖">
+              <option value="복수 용도지역">복수 용도지역 (가중평균 미계산 → 미확정)</option>
+              <option value="모름">모름(null) → 미확정</option>
+            </optgroup>
+          </select>
+          <span class="hint">서울특별시 도시계획 조례 제44조·제48조 상한 기준(16종).</span>
+        </div>
+
+        <div class="field">
+          <label for="districtPlan">지구단위계획·특례 여부 <span class="req">필수</span></label>
+          <select id="districtPlan" aria-label="지구단위계획·특례 여부">
+            <option value="">선택하세요</option>
+            <option value="없음">없음</option>
+            <option value="있음">있음 → 별도 검토</option>
+            <option value="모름">모름(null) → 미확정</option>
+          </select>
+          <span class="hint">완화·강화 특례(조례 제46·47·49·51조)는 v0.1 미반영 — 있음이면 별도 검토.</span>
+        </div>
+
+        <div class="field">
+          <label for="siteArea">대지면적</label>
+          <div class="area-wrap">
+            <input id="siteArea" type="text" inputmode="decimal" placeholder="예: 10000" autocomplete="off" aria-label="대지면적(㎡)">
+            <span class="unit">㎡</span>
+          </div>
+          <span class="hint">0보다 커야 합니다. 계산은 10진 문자열 정확 비교(float 미사용).</span>
+        </div>
+
+        <div class="field">
+          <label for="buildingArea">건축면적</label>
+          <div class="area-wrap">
+            <input id="buildingArea" type="text" inputmode="decimal" placeholder="예: 6000" autocomplete="off" aria-label="건축면적(㎡)">
+            <span class="unit">㎡</span>
+          </div>
+          <span class="hint">건폐율 = 건축면적 ÷ 대지면적 × 100. 대지면적 초과 시 건폐율 행만 입력 오류.</span>
+        </div>
+
+        <div class="field">
+          <label for="grossArea">전체 연면적 <span class="hint" style="font-weight:600">(선택·참고)</span></label>
+          <div class="area-wrap">
+            <input id="grossArea" type="text" inputmode="decimal" placeholder="예: 20000" autocomplete="off" aria-label="전체 연면적(㎡)">
+            <span class="unit">㎡</span>
+          </div>
+          <span class="hint">모순 검사용: 전체 연면적 &lt; 건축면적이면 양행 입력 오류.</span>
+        </div>
+
+        <div class="field">
+          <label for="farGfa">용적률 산정용 연면적</label>
+          <div class="area-wrap">
+            <input id="farGfa" type="text" inputmode="decimal" placeholder="예: 12000" autocomplete="off" aria-label="용적률 산정용 연면적(㎡)">
+            <span class="unit">㎡</span>
+          </div>
+          <label class="check-label"><input type="checkbox" id="farGfaUnknown"> 용적률 산정용 연면적 모름(null)</label>
+          <span class="hint">모름 선택 시 용적률 행만 ‘미확정’(건폐율 행은 독립 판정).</span>
+        </div>
+      </div>
+
+      <div id="conditionalBlock" class="conditional" hidden>
+        <div class="cond-q" id="q_seoul_downtown" data-field="seoul_downtown" hidden>
+          <div class="field">
+            <span class="field-label">서울도심 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" id="grp_seoul_downtown" role="radiogroup" aria-label="서울도심 해당 여부">
+              <label><input type="radio" name="cond_seoul_downtown" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_seoul_downtown" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_seoul_downtown" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_seoul_downtown" role="status" hidden>용적률만 미확정으로 표시됩니다</span>
+            <span class="hint">조례 제48조 제7~10호 서울도심 단서(시행규칙 제19조·별표 5 범역) — ‘해당’은 별도 검토, ‘모름’은 용적률만 미확정. 상업지역 4종에서만 질문.</span>
+          </div>
+        </div>
+
+        <div class="cond-q" id="q_residential_complex" data-field="residential_complex" hidden>
+          <div class="field">
+            <span class="field-label">주거복합건물 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" id="grp_residential_complex" role="radiogroup" aria-label="주거복합건물 해당 여부">
+              <label><input type="radio" name="cond_residential_complex" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_residential_complex" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_residential_complex" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_residential_complex" role="status" hidden>용적률만 미확정으로 표시됩니다</span>
+            <span class="hint">조례 제50조①·별표 16 주거복합건물 별도 기준 — 중심·일반·근린상업에서만 질문(유통상업은 질문 없음).</span>
+          </div>
+        </div>
+
+        <div class="cond-q" id="q_jun_gongup_special" data-field="jun_gongup_special" hidden>
+          <div class="field">
+            <span class="field-label">준공업 공동주택 등 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" id="grp_jun_gongup_special" role="radiogroup" aria-label="준공업 공동주택 등 해당 여부">
+              <label><input type="radio" name="cond_jun_gongup_special" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_jun_gongup_special" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_jun_gongup_special" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_jun_gongup_special" role="status" hidden>용적률만 미확정으로 표시됩니다</span>
+            <span class="hint">조례 제50조②·별표 17 준공업 공동주택 등 별도 기준 — ‘해당’은 별도 검토, ‘모름’은 용적률만 미확정. 준공업지역에서만 질문.</span>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="action-row">
+      <button type="button" id="calcBtn" class="btn">검산하기</button>
+      <span id="condPendingNote" class="cond-pending" role="status" hidden></span>
+    </div>
+  </section>
+
+  <!-- ================= 구간 2·3 : 결과 ================= -->
+  <div id="resultArea">
+    <section id="sectionResult" class="card section-card">
+      <div class="section-head">
+        <span class="step-no">구간 2</span>
+        <h2>계산 결과 <span id="resultScopeTag" class="scope-tag">1차 참고</span></h2>
+        <span class="section-note" id="resultSubNote">서울특별시 기준 · 2행(건폐율·용적률) 독립 판정</span>
+      </div>
+
+      <div class="result-meta">
+        <span class="zone-summary" id="zoneSummary"></span>
+        <span class="cond-summary" id="condSummary"></span>
+      </div>
+
+      <div class="result-rows" id="resultRows">
+        <div class="result-head-row" aria-hidden="true">
+          <span>지표</span><span>판정</span><span>계산값</span><span>상한</span><span>여유 / 초과</span><span>허용 면적</span><span>근거 조문</span>
+        </div>
+
+        <div class="result-row" id="rowBcr" data-metric="건폐율" data-status="" data-reason="">
+          <div class="cell c-metric">
+            <span class="cell-label">지표</span>
+            <div class="metric-name">건폐율</div>
+            <div class="metric-formula">건축면적 ÷ 대지면적 × 100</div>
+          </div>
+          <div class="cell c-status">
+            <span class="cell-label">판정</span>
+            <span class="badge" data-role="badge"></span>
+            <span class="reason-short" data-role="reasonShort" hidden></span>
+          </div>
+          <div class="cell c-computed">
+            <span class="cell-label">계산값</span>
+            <span class="value-main" data-role="computed"></span>
+            <span class="value-exact" data-role="computedExact"></span>
+          </div>
+          <div class="cell c-cap">
+            <span class="cell-label">상한</span>
+            <span class="value-main" data-role="cap"></span>
+          </div>
+          <div class="cell c-margin">
+            <span class="cell-label">여유 / 초과</span>
+            <span class="margin-box" data-role="margin"></span>
+          </div>
+          <div class="cell c-allowed">
+            <span class="cell-label">허용 면적</span>
+            <span class="value-main" data-role="allowed"></span>
+          </div>
+          <div class="cell c-article">
+            <span class="cell-label">근거 조문</span>
+            <span class="article-text" data-role="article"></span>
+          </div>
+          <div class="row-reason" data-role="rowReason" hidden></div>
+        </div>
+
+        <div class="result-row" id="rowFar" data-metric="용적률" data-status="" data-reason="">
+          <div class="cell c-metric">
+            <span class="cell-label">지표</span>
+            <div class="metric-name">용적률</div>
+            <div class="metric-formula">용적률 산정용 연면적 ÷ 대지면적 × 100</div>
+          </div>
+          <div class="cell c-status">
+            <span class="cell-label">판정</span>
+            <span class="badge" data-role="badge"></span>
+            <span class="reason-short" data-role="reasonShort" hidden></span>
+          </div>
+          <div class="cell c-computed">
+            <span class="cell-label">계산값</span>
+            <span class="value-main" data-role="computed"></span>
+            <span class="value-exact" data-role="computedExact"></span>
+          </div>
+          <div class="cell c-cap">
+            <span class="cell-label">상한</span>
+            <span class="value-main" data-role="cap"></span>
+          </div>
+          <div class="cell c-margin">
+            <span class="cell-label">여유 / 초과</span>
+            <span class="margin-box" data-role="margin"></span>
+          </div>
+          <div class="cell c-allowed">
+            <span class="cell-label">허용 면적</span>
+            <span class="value-main" data-role="allowed"></span>
+          </div>
+          <div class="cell c-article">
+            <span class="cell-label">근거 조문</span>
+            <span class="article-text" data-role="article"></span>
+          </div>
+          <div class="row-reason" data-role="rowReason" hidden></div>
+        </div>
+      </div>
+
+      <p id="roundingNote" class="rounding-note" role="note">판정은 반올림 전 값 기준이라, 표시값이 같아도 판정이 다를 수 있습니다</p>
+      <p class="result-legend">계산값 표시 = 소수 둘째 자리 반올림(ROUND_HALF_UP). 여유/초과(%p)·허용 면적 표시 = 소수 둘째 자리 버림(ROUND_DOWN). 별도 검토·미확정·입력 오류 행은 상한·계산값·여유/초과·허용 면적을 표시하지 않고 행별 사유만 표시합니다.</p>
+    </section>
+
+    <section id="sectionScope" class="card section-card">
+      <div class="section-head">
+        <span class="step-no">구간 3</span>
+        <h2>범위 · 별도 검토 안내</h2>
+      </div>
+      <ul class="scope-list">
+        <li><b>포함</b> — 서울특별시 용도지역 16종 법정 상한(조례 제44조 건폐율·제48조 용적률) 기준 1차 건폐율·용적률 계산·판정.</li>
+        <li><b>별도 검토(숫자 미표시)</b> — 지구단위계획·정비구역 완화/강화, 서울도심 단서(상업 4종), 주거복합건물(별표 16), 준공업 공동주택 등(별표 17), 공개공지·친환경 인센티브, 대지 내 공지·사선제한, 용적률 제외 면적 세부 산정.</li>
+        <li><b>미확정(숫자 미표시)</b> — 용도지역 모름·복수 용도지역, 지구단위계획 여부 모름, 용적률 산정용 연면적 모름, 조건부 질문 모름.</li>
+        <li><b>범위 밖</b> — 서울특별시 외 타 지자체 조례, 건축설계개요 자동 파싱.</li>
+      </ul>
+      <div class="scope-table-wrap">
+        <table class="cap-table" id="capTable">
+          <caption>서울특별시 용도지역 16종 상한 참고표 (조례 제10139호, 2026. 7. 13. 시행)</caption>
+          <thead><tr><th scope="col">코드</th><th scope="col">용도지역</th><th scope="col">건폐율 상한</th><th scope="col">용적률 상한</th><th scope="col">조건부 질문</th></tr></thead>
+          <tbody id="capTableBody"></tbody>
+        </table>
+      </div>
+      <footer id="provenanceFooter" class="provenance-footer" aria-label="기준 출처"></footer>
+    </section>
+  </div>
+
+  <p class="page-foot">건폐율·용적률 1차 검산 v0.1 단일 HTML/JS 프로토타입 · 화면은 evaluateBcrFar() 반환값만 렌더링합니다.<br>법령 최종 판단은 원문 확인과 담당 기관 검토가 필요합니다.</p>
+</main>
+
+<script>
+'use strict';
+
+/* =====================================================================
+ * 0. 유틸
+ * ===================================================================== */
+const $ = (sel) => document.querySelector(sel);
+const HAS = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const MISSING = Symbol('missing');
+
+/* =====================================================================
+ * 1. 상수 — work/bcr-far-check/engine.py 와 동일 (spec v0.1)
+ * ===================================================================== */
+const SPEC_VERSION = '0.1';
+const SCOPE_NOTICE = '서울특별시 기준 · 1차 참고 검산 · 확정 아님';
+const ROUNDING_NOTE = '판정은 반올림 전 값 기준이라, 표시값이 같아도 판정이 다를 수 있습니다';
+
+const STATUS_OK = '적합';
+const STATUS_EXCEED = '상한 초과';
+const STATUS_REVIEW = '별도 검토';
+const STATUS_UNDETERMINED = '미확정';
+const STATUS_INPUT_ERROR = '입력 오류';
+
+const METRIC_BCR = '건폐율';
+const METRIC_FAR = '용적률';
+
+const ZONE_MULTI = '복수 용도지역';
+const ZONE_UNKNOWN_LABEL = '모름';
+const COND_NA = '해당 없음';
+const COND_YES = '해당';
+const CONDITIONAL_FIELDS = ['seoul_downtown', 'residential_complex', 'jun_gongup_special'];
+
+/* 사유 문구 (engine.py 고정 문자열과 1:1) */
+const REASON_ZONE_UNKNOWN = '용도지역 확인 필요';
+const REASON_MULTI_ZONE = '복수 용도지역(가중평균 별도 검토)';
+const REASON_PLAN_UNKNOWN = '지구단위계획·특례 여부 확인 필요';
+const REASON_PLAN_YES = '지구단위계획·특례 있음(완화·강화 미반영)';
+const REASON_FAR_GFA_UNKNOWN = '용적률 산정용 연면적 미입력';
+const REASON_DOWNTOWN_UNKNOWN = '서울도심 해당 여부 확인 필요';
+const REASON_DOWNTOWN_YES = '서울도심 단서 적용(별표 5 범역·부칙 제13조④ 확인 필요)';
+const REASON_RESIDENTIAL_UNKNOWN = '주거복합건물 해당 여부 확인 필요';
+const REASON_RESIDENTIAL_YES = '주거복합건물 별표 16 별도 기준';
+const REASON_JUNGONGUP_UNKNOWN = '준공업 공동주택 등 해당 여부 확인 필요';
+const REASON_JUNGONGUP_YES = '준공업 공동주택 등 별표 17 별도 기준';
+
+const ERR_ZONE_MISSING = '용도지역 미선택';
+const ERR_ZONE_INVALID = '용도지역 값 확인 불가';
+const ERR_PLAN_MISSING = '지구단위계획·특례 여부 미선택';
+const ERR_PLAN_INVALID = '지구단위계획·특례 여부 값 확인 불가';
+const ERR_SITE_MISSING = '대지면적 미입력';
+const ERR_SITE_NONPOS = '대지면적 0 이하';
+const ERR_BUILDING_MISSING = '건축면적 미입력';
+const ERR_BUILDING_NONPOS = '건축면적 0 이하';
+const ERR_BUILDING_GT_SITE = '건축면적 > 대지면적(면적 확인 필요)';
+const ERR_GROSS_NONPOS = '전체 연면적 0 이하';
+const ERR_GROSS_LT_BUILDING = '전체 연면적 < 건축면적(모순 입력)';
+const ERR_FAR_GFA_MISSING = '용적률 산정용 연면적 미입력';
+const ERR_FAR_GFA_NONPOS = '용적률 산정용 연면적 0 이하';
+const ERR_FAR_GT_GROSS = '용적률 산정용 연면적 > 전체 연면적(모순 입력)';
+const ERR_DOWNTOWN_MISSING = '서울도심 해당 여부 미선택(필수 선택 누락)';
+const ERR_RESIDENTIAL_MISSING = '주거복합건물 해당 여부 미선택(필수 선택 누락)';
+const ERR_JUNGONGUP_MISSING = '준공업 공동주택 등 해당 여부 미선택(필수 선택 누락)';
+const ERR_CONDITIONAL_INVALID = '조건부 입력 값 확인 불가';
+
+const _COND_MISSING_REASON = {
+  seoul_downtown: ERR_DOWNTOWN_MISSING,
+  residential_complex: ERR_RESIDENTIAL_MISSING,
+  jun_gongup_special: ERR_JUNGONGUP_MISSING,
+};
+const _COND_UNKNOWN_REASON = {
+  seoul_downtown: REASON_DOWNTOWN_UNKNOWN,
+  residential_complex: REASON_RESIDENTIAL_UNKNOWN,
+  jun_gongup_special: REASON_JUNGONGUP_UNKNOWN,
+};
+const _COND_YES_REASON = {
+  seoul_downtown: REASON_DOWNTOWN_YES,
+  residential_complex: REASON_RESIDENTIAL_YES,
+  jun_gongup_special: REASON_JUNGONGUP_YES,
+};
+
+/* 서울특별시 도시계획 조례(서울특별시조례 제10139호, 2026. 7. 13. 시행)
+ * 제44조(건폐율)·제48조(용적률) 상한표 — cap_table_v0.1.md §2-1 그대로. */
+const _ZONE_ROWS = [
+  ['Z01', '제1종전용주거지역', '50', '100', '제44조제1호', '제48조제1호', []],
+  ['Z02', '제2종전용주거지역', '40', '120', '제44조제2호', '제48조제2호', []],
+  ['Z03', '제1종일반주거지역', '60', '150', '제44조제3호', '제48조제3호', []],
+  ['Z04', '제2종일반주거지역', '60', '200', '제44조제4호', '제48조제4호', []],
+  ['Z05', '제3종일반주거지역', '50', '250', '제44조제5호', '제48조제5호', []],
+  ['Z06', '준주거지역', '60', '400', '제44조제6호', '제48조제6호', []],
+  ['Z07', '중심상업지역', '60', '1000', '제44조제7호', '제48조제7호', ['seoul_downtown', 'residential_complex']],
+  ['Z08', '일반상업지역', '60', '800', '제44조제8호', '제48조제8호', ['seoul_downtown', 'residential_complex']],
+  ['Z09', '근린상업지역', '60', '600', '제44조제9호', '제48조제9호', ['seoul_downtown', 'residential_complex']],
+  ['Z10', '유통상업지역', '60', '600', '제44조제10호', '제48조제10호', ['seoul_downtown']],
+  ['Z11', '전용공업지역', '60', '200', '제44조제11호', '제48조제11호', []],
+  ['Z12', '일반공업지역', '60', '200', '제44조제12호', '제48조제12호', []],
+  ['Z13', '준공업지역', '60', '400', '제44조제13호', '제48조제13호', ['jun_gongup_special']],
+  ['Z14', '보전녹지지역', '20', '50', '제44조제14호', '제48조제14호', []],
+  ['Z15', '생산녹지지역', '20', '50', '제44조제15호', '제48조제15호', []],
+  ['Z16', '자연녹지지역', '20', '50', '제44조제16호', '제48조제16호', []],
+];
+const CAP_TABLE = {};
+const ZONE_BY_CODE = {};
+_ZONE_ROWS.forEach((row) => {
+  const [code, name, bcrCap, farCap, articleBcr, articleFar, conds] = row;
+  CAP_TABLE[name] = {
+    code: code,
+    name: name,
+    bcr_cap_pct: bcrCap,
+    far_cap_pct: farCap,
+    article_bcr: articleBcr,
+    article_far: articleFar,
+    conditional_fields: conds.slice(),
+  };
+  ZONE_BY_CODE[code] = name;
+});
+
+/* =====================================================================
+ * 2. 정확 10진 연산 — Python decimal.Decimal(prec=80) 동등 재현 (float 금지)
+ *    값 = { c: BigInt(부호 포함 계수), e: number(지수) } → c × 10^e
+ * ===================================================================== */
+const DEC_PREC = 80;
+
+class DecimalSyntaxError extends Error {
+  constructor(message) { super(message); this.name = 'DecimalSyntaxError'; }
+}
+class FloatInputError extends Error {
+  constructor(message) { super(message); this.name = 'FloatInputError'; }
+}
+
+function pow10(n) { return 10n ** BigInt(n); }
+
+/* 문자열 → Dec. Python Decimal(value.strip()) 파싱 규칙과 동일:
+ *  · 빈 값·쉼표("1,000")·문자 섞임은 거부(InvalidOperation)
+ *  · 지수 표기("1e4"·"1.5e-3") 허용, 앞자리 0 허용, 부호(+/-)·".5"·"5." 허용
+ *  · "_" 구분자는 Python과 같이 무시  */
+function parseDecString(raw) {
+  const s = raw.trim();
+  if (s === '') throw new DecimalSyntaxError('빈 값');
+  const cleaned = s.replace(/_/g, '');
+  const m = /^([+-])?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(cleaned);
+  if (!m) throw new DecimalSyntaxError('숫자 형식 아님: ' + raw);
+  const intPart = m[2] || '';
+  const fracPart = m[3] || '';
+  if (intPart === '' && fracPart === '') throw new DecimalSyntaxError('숫자 없음: ' + raw);
+  const exp = m[4] ? parseInt(m[4], 10) : 0;
+  if (!Number.isSafeInteger(exp) || Math.abs(exp) > 10000) throw new DecimalSyntaxError('지수 범위 초과: ' + raw);
+  let c = BigInt((intPart + fracPart) || '0');
+  if (m[1] === '-') c = -c;
+  const e = exp - fracPart.length;
+  if (Math.abs(e) > 20000) throw new DecimalSyntaxError('지수 범위 초과: ' + raw);
+  return { c: c, e: e };
+}
+
+/* Python _parse_decimal: bool·float 즉시 거부(FloatInputError), 문자열은 Decimal 파싱 */
+function toDecimalInput(value, fieldName) {
+  if (typeof value === 'boolean') throw new FloatInputError(fieldName + ': 숫자로 변환할 수 없는 값');
+  if (typeof value === 'number') throw new FloatInputError(fieldName + ': float 사용 금지 — Decimal 문자열로 입력해야 한다');
+  if (typeof value === 'string') return parseDecString(value);
+  throw new FloatInputError(fieldName + ': 숫자로 변환할 수 없는 값');
+}
+
+function decZero() { return { c: 0n, e: 0 }; }
+const D_ZERO = decZero();
+const D_100 = { c: 100n, e: 0 };
+
+function digitsOf(n) {
+  return (n < 0n ? -n : n).toString().length;
+}
+
+/* 유효숫자 prec자리 ROUND_HALF_EVEN 반올림 (Python context rounding) */
+function roundCoeff(c, e, prec) {
+  if (c === 0n) return { c: 0n, e: e };
+  const neg = c < 0n;
+  const n = neg ? -c : c;
+  const s = n.toString();
+  if (s.length <= prec) return { c: c, e: e };
+  const drop = s.length - prec;
+  const keep = BigInt(s.slice(0, prec));
+  const rem = BigInt(s.slice(prec));
+  const half = 5n * pow10(drop - 1);
+  let q = keep;
+  if (rem > half || (rem === half && (keep % 2n === 1n))) q += 1n;
+  let ne = e + drop;
+  if (q.toString().length > prec) {
+    q = pow10(prec - 1);
+    ne += 1;
+  }
+  return { c: neg ? -q : q, e: ne };
+}
+
+function decAdd(x, y) {
+  const e = Math.min(x.e, y.e);
+  const cx = x.c * pow10(x.e - e);
+  const cy = y.c * pow10(y.e - e);
+  return roundCoeff(cx + cy, e, DEC_PREC);
+}
+
+function decSub(x, y) {
+  return decAdd(x, { c: -y.c, e: y.e });
+}
+
+function decMul(x, y) {
+  return roundCoeff(x.c * y.c, x.e + y.e, DEC_PREC);
+}
+
+function decAbs(x) {
+  return x.c < 0n ? { c: -x.c, e: x.e } : x;
+}
+
+function decCmp(x, y) {
+  const sa = x.c < 0n ? -1 : (x.c > 0n ? 1 : 0);
+  const sb = y.c < 0n ? -1 : (y.c > 0n ? 1 : 0);
+  if (sa !== sb) return sa < sb ? -1 : 1;
+  if (sa === 0) return 0;
+  let ca = x.c;
+  let cb = y.c;
+  if (x.e > y.e) ca = ca * pow10(x.e - y.e);
+  else if (y.e > x.e) cb = cb * pow10(y.e - x.e);
+  if (ca < cb) return -1;
+  if (ca > cb) return 1;
+  return 0;
+}
+
+/* 나눗셈: 유효숫자 DEC_PREC자리 ROUND_HALF_EVEN (Python Decimal 나눗셈과 동일).
+ * 결과의 꼬리 0은 떼어 Python이 돌려주는 가장 짧은 표현과 같게 한다. */
+function decDiv(x, y) {
+  if (y.c === 0n) throw new DecimalSyntaxError('0으로 나눔');
+  if (x.c === 0n) return { c: 0n, e: 0 };
+  const neg = (x.c < 0n) !== (y.c < 0n);
+  const a = x.c < 0n ? -x.c : x.c;
+  const b = y.c < 0n ? -y.c : y.c;
+  const da = a.toString().length;
+  const db = b.toString().length;
+  const diff = da - db;
+  let floorlog;
+  if (diff >= 0) floorlog = a < b * pow10(diff) ? diff - 1 : diff;
+  else floorlog = a * pow10(-diff) < b ? diff - 1 : diff;
+  const k = DEC_PREC - 1 - floorlog;
+  let N = a;
+  let D = b;
+  if (k >= 0) N = a * pow10(k); else D = b * pow10(-k);
+  let q = N / D;
+  const rem = N % D;
+  const twice = rem * 2n;
+  if (twice > D || (twice === D && (q % 2n === 1n))) q += 1n;
+  let e = (x.e - y.e) - k;
+  if (q.toString().length > DEC_PREC) { q /= 10n; e += 1; }
+  while (q !== 0n && q % 10n === 0n) { q /= 10n; e += 1; }
+  return { c: neg ? -q : q, e: e };
+}
+
+/* Python _fmt_exact: 지수 표기 없이, 소수점이 있으면 꼬리 0 제거 */
+function fmtExact(x) {
+  const c = x.c;
+  const e = x.e;
+  if (c === 0n) return '0';
+  const neg = c < 0n;
+  let s = (neg ? -c : c).toString();
+  let text;
+  if (e >= 0) {
+    text = s + '0'.repeat(e);
+  } else {
+    const k = -e;
+    if (s.length <= k) s = '0'.repeat(k - s.length + 1) + s;
+    text = s.slice(0, s.length - k) + '.' + s.slice(s.length - k);
+  }
+  if (text.indexOf('.') >= 0) text = text.replace(/0+$/, '').replace(/\.$/, '');
+  if (text === '' || text === '0') return '0';
+  return (neg ? '-' : '') + text;
+}
+
+/* 소수 둘째 자리 고정 표시 — mode: 'half_up'(ROUND_HALF_UP) | 'down'(ROUND_DOWN) */
+function formatScaled100(q) {
+  const neg = q < 0n;
+  const a = neg ? -q : q;
+  const intPart = (a / 100n).toString();
+  const frac = (a % 100n).toString().padStart(2, '0');
+  return (neg && a !== 0n ? '-' : '') + intPart + '.' + frac;
+}
+
+function quantize2(x, mode) {
+  const c = x.c;
+  const shift = x.e + 2;
+  let q;
+  if (shift >= 0) {
+    q = c * pow10(shift);
+  } else {
+    const k = -shift;
+    const neg = c < 0n;
+    const n = neg ? -c : c;
+    const denom = pow10(k);
+    let absq = n / denom;
+    const rem = n % denom;
+    if (mode === 'half_up' && rem * 2n >= denom) absq += 1n;
+    q = neg ? -absq : absq;
+  }
+  return formatScaled100(q);
+}
+
+/* 판정용 교차곱 비교: area×100 <= cap×site (context prec 80 곱셈 후 정확 비교) */
+function _withinCap(area, site, cap) {
+  const left = decMul(area, D_100);
+  const right = decMul(cap, site);
+  return decCmp(left, right) <= 0;
+}
+
+/* =====================================================================
+ * 3. 계산 엔진 — engine.py evaluate() 1:1 이식
+ * ===================================================================== */
+function _closedRow(metric, status, reason, article) {
+  return {
+    metric: metric,
+    status: status,
+    status_label: reason ? (status + ' — ' + reason) : status,
+    reason: reason,
+    article: article,
+    cap_pct: null,
+    computed_pct: null,
+    computed_display: null,
+    margin_pctp: null,
+    margin_direction: null,
+    margin_display: null,
+    allowed_area_m2: null,
+    allowed_area_display: null,
+  };
+}
+
+function _judgedRow(metric, status, article, computed, cap, site) {
+  const margin = decSub(cap, computed);
+  const allowed = decDiv(decMul(site, cap), D_100);
+  const direction = decCmp(margin, D_ZERO) < 0 ? '초과' : '여유';
+  return {
+    metric: metric,
+    status: status,
+    status_label: status,
+    reason: null,
+    article: article,
+    cap_pct: fmtExact(cap),
+    computed_pct: fmtExact(computed),
+    computed_display: quantize2(computed, 'half_up') + '%',
+    margin_pctp: fmtExact(margin),
+    margin_direction: direction,
+    margin_display: quantize2(decAbs(margin), 'down') + '%p',
+    allowed_area_m2: fmtExact(allowed),
+    allowed_area_display: quantize2(allowed, 'down') + '㎡',
+  };
+}
+
+function _resolveRow(metric, errors, undetermined, review, article, computeFn) {
+  if (errors.length > 0) return _closedRow(metric, STATUS_INPUT_ERROR, errors[0], article);
+  if (undetermined.length > 0) return _closedRow(metric, STATUS_UNDETERMINED, undetermined[0], article);
+  if (review.length > 0) return _closedRow(metric, STATUS_REVIEW, review[0], article);
+  return computeFn();
+}
+
+function evaluateBcrFar(caseInput) {
+  if (caseInput === null || typeof caseInput !== 'object' || Array.isArray(caseInput)) {
+    throw new Error('입력은 dict여야 한다');
+  }
+
+  /* ---------------- 용도지역 ---------------- */
+  const zone_raw = HAS(caseInput, 'zone_type') ? caseInput.zone_type : MISSING;
+  let zone = null;
+  let zone_missing = false;
+  let zone_unknown = false;
+  let zone_multi = false;
+  let zone_invalid = false;
+  if (zone_raw === MISSING) {
+    zone_missing = true;
+  } else if (zone_raw === null) {
+    zone_unknown = true;
+  } else if (typeof zone_raw === 'string') {
+    const key = zone_raw.trim();
+    if (key === ZONE_MULTI) zone_multi = true;
+    else if (HAS(CAP_TABLE, key)) zone = CAP_TABLE[key];
+    else if (HAS(ZONE_BY_CODE, key)) zone = CAP_TABLE[ZONE_BY_CODE[key]];
+    else if (key === ZONE_UNKNOWN_LABEL || key === '') zone_unknown = true;
+    else zone_invalid = true;
+  } else {
+    zone_invalid = true;
+  }
+
+  /* ---------------- 지구단위계획/특례 ---------------- */
+  const plan_raw = HAS(caseInput, 'district_unit_plan') ? caseInput.district_unit_plan : MISSING;
+  const plan_missing = plan_raw === MISSING;
+  const plan_yes = plan_raw === '있음';
+  const plan_unknown = (plan_raw === null) || (plan_raw === ZONE_UNKNOWN_LABEL);
+  const plan_no = plan_raw === '없음';
+  const plan_invalid = !(plan_missing || plan_yes || plan_unknown || plan_no);
+
+  /* ---------------- 공통 오류·미확정·별도 검토 ---------------- */
+  const shared_errors = [];
+  const shared_undetermined = [];
+  const shared_review = [];
+
+  if (zone_missing) shared_errors.push(ERR_ZONE_MISSING);
+  else if (zone_invalid) shared_errors.push(ERR_ZONE_INVALID);
+
+  if (plan_missing) shared_errors.push(ERR_PLAN_MISSING);
+  else if (plan_invalid) shared_errors.push(ERR_PLAN_INVALID);
+
+  const site_raw = HAS(caseInput, 'site_area_m2') ? caseInput.site_area_m2 : MISSING;
+  let site = null;
+  if (site_raw === MISSING || site_raw === null) {
+    shared_errors.push(ERR_SITE_MISSING);
+  } else {
+    let parsed_site = null;
+    try {
+      parsed_site = toDecimalInput(site_raw, 'site_area_m2');
+    } catch (e) {
+      if (e instanceof FloatInputError) throw e;
+      shared_errors.push(ERR_SITE_MISSING);
+    }
+    if (parsed_site !== null) {
+      if (decCmp(parsed_site, D_ZERO) <= 0) {
+        shared_errors.push(ERR_SITE_NONPOS);
+      } else {
+        site = parsed_site;
+      }
+    }
+  }
+
+  /* 전체 연면적(선택·참고·모순 검사용) */
+  const gross_raw = HAS(caseInput, 'gross_floor_area_m2') ? caseInput.gross_floor_area_m2 : MISSING;
+  let gross = null;
+  if (gross_raw !== MISSING && gross_raw !== null) {
+    let parsed_gross = null;
+    try {
+      parsed_gross = toDecimalInput(gross_raw, 'gross_floor_area_m2');
+    } catch (e) {
+      if (e instanceof FloatInputError) throw e;
+      shared_errors.push(ERR_GROSS_NONPOS);
+    }
+    if (parsed_gross !== null) {
+      if (decCmp(parsed_gross, D_ZERO) <= 0) {
+        shared_errors.push(ERR_GROSS_NONPOS);
+      } else {
+        gross = parsed_gross;
+      }
+    }
+  }
+
+  /* 건축면적 (건폐율 행 전용 입력) */
+  const building_raw = HAS(caseInput, 'building_area_m2') ? caseInput.building_area_m2 : MISSING;
+  let building = null;
+  let building_numeric = false;
+  const bcr_specific_errors = [];
+  if (building_raw === MISSING || building_raw === null) {
+    bcr_specific_errors.push(ERR_BUILDING_MISSING);
+  } else {
+    let parsed_building = null;
+    try {
+      parsed_building = toDecimalInput(building_raw, 'building_area_m2');
+    } catch (e) {
+      if (e instanceof FloatInputError) throw e;
+      bcr_specific_errors.push(ERR_BUILDING_MISSING);
+    }
+    if (parsed_building !== null) {
+      building_numeric = true;
+      if (decCmp(parsed_building, D_ZERO) <= 0) {
+        bcr_specific_errors.push(ERR_BUILDING_NONPOS);
+      } else if (site !== null && decCmp(parsed_building, site) > 0) {
+        bcr_specific_errors.push(ERR_BUILDING_GT_SITE);
+      }
+      building = parsed_building;
+    }
+  }
+
+  /* 전체 연면적 < 건축면적 모순 (양행 공통 입력 오류) */
+  if (gross !== null && building_numeric && decCmp(building, D_ZERO) > 0 && decCmp(gross, building) < 0) {
+    shared_errors.push(ERR_GROSS_LT_BUILDING);
+  }
+
+  /* ---------------- 용적률 산정용 연면적 (용적률 행 전용) ---------------- */
+  const far_gfa_raw = HAS(caseInput, 'far_gfa_m2') ? caseInput.far_gfa_m2 : MISSING;
+  let far_gfa = null;
+  const far_specific_errors = [];
+  const far_specific_undetermined = [];
+  if (far_gfa_raw === MISSING) {
+    far_specific_errors.push(ERR_FAR_GFA_MISSING);
+  } else if (far_gfa_raw === null) {
+    far_specific_undetermined.push(REASON_FAR_GFA_UNKNOWN);
+  } else {
+    let parsed_far = null;
+    try {
+      parsed_far = toDecimalInput(far_gfa_raw, 'far_gfa_m2');
+    } catch (e) {
+      if (e instanceof FloatInputError) throw e;
+      far_specific_errors.push(ERR_FAR_GFA_MISSING);
+    }
+    if (parsed_far !== null) {
+      if (decCmp(parsed_far, D_ZERO) <= 0) {
+        far_specific_errors.push(ERR_FAR_GFA_NONPOS);
+      } else if (gross !== null && decCmp(parsed_far, gross) > 0) {
+        far_specific_errors.push(ERR_FAR_GT_GROSS);
+      }
+      far_gfa = parsed_far;
+    }
+  }
+
+  /* ---------------- 조건부 입력 3종 (용적률 행 전용) ---------------- */
+  const conditional_inputs = {};
+  const far_specific_review = [];
+  const applicable_fields = zone !== null ? zone.conditional_fields : [];
+
+  for (let i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    const field = CONDITIONAL_FIELDS[i];
+    if (applicable_fields.indexOf(field) < 0) {
+      conditional_inputs[field] = { applicable: false, state: 'not_applicable', value: null };
+      continue;
+    }
+    const raw = HAS(caseInput, field) ? caseInput[field] : MISSING;
+    if (raw === MISSING) {
+      conditional_inputs[field] = { applicable: true, state: 'missing', value: null };
+      far_specific_errors.push(_COND_MISSING_REASON[field]);
+    } else if (raw === null || raw === ZONE_UNKNOWN_LABEL) {
+      conditional_inputs[field] = { applicable: true, state: 'unknown', value: null };
+      far_specific_undetermined.push(_COND_UNKNOWN_REASON[field]);
+    } else if (raw === COND_NA) {
+      conditional_inputs[field] = { applicable: true, state: 'selected', value: COND_NA };
+    } else if (raw === COND_YES) {
+      conditional_inputs[field] = { applicable: true, state: 'selected', value: COND_YES };
+      far_specific_review.push(_COND_YES_REASON[field]);
+    } else {
+      conditional_inputs[field] = { applicable: true, state: 'missing', value: null };
+      far_specific_errors.push(ERR_CONDITIONAL_INVALID);
+    }
+  }
+
+  /* ---------------- 공통 미확정·별도 검토 ---------------- */
+  if (zone_unknown) shared_undetermined.push(REASON_ZONE_UNKNOWN);
+  else if (zone_multi) shared_undetermined.push(REASON_MULTI_ZONE);
+
+  if (plan_unknown) shared_undetermined.push(REASON_PLAN_UNKNOWN);
+  if (plan_yes) shared_review.push(REASON_PLAN_YES);
+
+  const article_bcr = zone !== null ? zone.article_bcr : null;
+  const article_far = zone !== null ? zone.article_far : null;
+
+  /* ---------------- 건폐율 행 ---------------- */
+  const bcr_errors = shared_errors.concat(bcr_specific_errors);
+  const bcr_undetermined = shared_undetermined.slice();
+  const bcr_review = shared_review.slice();
+
+  const computeBcr = function () {
+    const cap = parseDecString(zone.bcr_cap_pct);
+    const computed = decDiv(decMul(building, D_100), site);
+    const status = _withinCap(building, site, cap) ? STATUS_OK : STATUS_EXCEED;
+    return _judgedRow(METRIC_BCR, status, article_bcr, computed, cap, site);
+  };
+  const bcr_row = _resolveRow(METRIC_BCR, bcr_errors, bcr_undetermined, bcr_review, article_bcr, computeBcr);
+
+  /* ---------------- 용적률 행 ---------------- */
+  const far_errors = shared_errors.concat(far_specific_errors);
+  const far_undetermined = shared_undetermined.concat(far_specific_undetermined);
+  const far_review = shared_review.concat(far_specific_review);
+
+  const computeFar = function () {
+    const cap = parseDecString(zone.far_cap_pct);
+    const computed = decDiv(decMul(far_gfa, D_100), site);
+    const status = _withinCap(far_gfa, site, cap) ? STATUS_OK : STATUS_EXCEED;
+    return _judgedRow(METRIC_FAR, status, article_far, computed, cap, site);
+  };
+  const far_row = _resolveRow(METRIC_FAR, far_errors, far_undetermined, far_review, article_far, computeFar);
+
+  return {
+    spec_version: SPEC_VERSION,
+    scope_notice: SCOPE_NOTICE,
+    rounding_note: ROUNDING_NOTE,
+    zone: {
+      input: zone_raw === MISSING ? null : zone_raw,
+      code: zone !== null ? zone.code : null,
+      name: zone !== null ? zone.name : null,
+    },
+    conditional_inputs: conditional_inputs,
+    bcr: bcr_row,
+    far: far_row,
+  };
+}
+
+/* =====================================================================
+ * 4. 픽스처 프리셋 — build_presets.py가 fixtures_v0.1.json에서 주입
+ * ===================================================================== */
+const PRESETS = [{"case_id":"CAP_Z01","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"제1종전용주거지역 상한 정확히(건폐율 50%·용적률 100%) → 적합","input":{"zone_type":"제1종전용주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"10000","gross_floor_area_m2":"10000"}},{"case_id":"CAP_Z02","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"제2종전용주거지역 상한 정확히(건폐율 40%·용적률 120%) → 적합","input":{"zone_type":"제2종전용주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"4000","far_gfa_m2":"12000","gross_floor_area_m2":"12000"}},{"case_id":"CAP_Z03","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"제1종일반주거지역 상한 정확히(건폐율 60%·용적률 150%) → 적합","input":{"zone_type":"제1종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"15000","gross_floor_area_m2":"15000"}},{"case_id":"CAP_Z04","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"제2종일반주거지역 상한 정확히(건폐율 60%·용적률 200%) → 적합","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"20000","gross_floor_area_m2":"20000"}},{"case_id":"CAP_Z05","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"제3종일반주거지역 상한 정확히(건폐율 50%·용적률 250%) → 적합","input":{"zone_type":"제3종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"25000","gross_floor_area_m2":"25000"}},{"case_id":"CAP_Z06","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"준주거지역 상한 정확히(건폐율 60%·용적률 400%) → 적합","input":{"zone_type":"준주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"40000","gross_floor_area_m2":"40000"}},{"case_id":"CAP_Z07","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"중심상업지역 상한 정확히(건폐율 60%·용적률 1000%) → 적합","input":{"zone_type":"중심상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"100000","gross_floor_area_m2":"100000","seoul_downtown":"해당 없음","residential_complex":"해당 없음"}},{"case_id":"CAP_Z08","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"일반상업지역 상한 정확히(건폐율 60%·용적률 800%) → 적합","input":{"zone_type":"일반상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"80000","gross_floor_area_m2":"80000","seoul_downtown":"해당 없음","residential_complex":"해당 없음"}},{"case_id":"CAP_Z09","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"근린상업지역 상한 정확히(건폐율 60%·용적률 600%) → 적합","input":{"zone_type":"근린상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"60000","gross_floor_area_m2":"60000","seoul_downtown":"해당 없음","residential_complex":"해당 없음"}},{"case_id":"CAP_Z10","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"유통상업지역 상한 정확히(건폐율 60%·용적률 600%) → 적합","input":{"zone_type":"유통상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"60000","gross_floor_area_m2":"60000","seoul_downtown":"해당 없음"}},{"case_id":"CAP_Z11","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"전용공업지역 상한 정확히(건폐율 60%·용적률 200%) → 적합","input":{"zone_type":"전용공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"20000","gross_floor_area_m2":"20000"}},{"case_id":"CAP_Z12","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"일반공업지역 상한 정확히(건폐율 60%·용적률 200%) → 적합","input":{"zone_type":"일반공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"20000","gross_floor_area_m2":"20000"}},{"case_id":"CAP_Z13","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"준공업지역 상한 정확히(건폐율 60%·용적률 400%) → 적합","input":{"zone_type":"준공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"40000","gross_floor_area_m2":"40000","jun_gongup_special":"해당 없음"}},{"case_id":"CAP_Z14","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"보전녹지지역 상한 정확히(건폐율 20%·용적률 50%) → 적합","input":{"zone_type":"보전녹지지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"2000","far_gfa_m2":"5000","gross_floor_area_m2":"5000"}},{"case_id":"CAP_Z15","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"생산녹지지역 상한 정확히(건폐율 20%·용적률 50%) → 적합","input":{"zone_type":"생산녹지지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"2000","far_gfa_m2":"5000","gross_floor_area_m2":"5000"}},{"case_id":"CAP_Z16","group":"normal_cap_exact","group_label":"정상 상한 정확히 (16종)","description":"자연녹지지역 상한 정확히(건폐율 20%·용적률 50%) → 적합","input":{"zone_type":"자연녹지지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"2000","far_gfa_m2":"5000","gross_floor_area_m2":"5000"}},{"case_id":"BND_Z04_MINUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"제2종일반주거지역 경계 MINUS: 대지 10000㎡, 건축면적 5999㎡·용적률 산정용 연면적 19999㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5999","far_gfa_m2":"19999","gross_floor_area_m2":"19999"}},{"case_id":"BND_Z04_EXACT","group":"boundary_3point","group_label":"경계 3점 (15)","description":"제2종일반주거지역 경계 EXACT: 대지 10000㎡, 건축면적 6000㎡·용적률 산정용 연면적 20000㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"20000","gross_floor_area_m2":"20000"}},{"case_id":"BND_Z04_PLUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"제2종일반주거지역 경계 PLUS: 대지 10000㎡, 건축면적 6001㎡·용적률 산정용 연면적 20001㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6001","far_gfa_m2":"20001","gross_floor_area_m2":"20001"}},{"case_id":"BND_Z05_MINUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"제3종일반주거지역 경계 MINUS: 대지 10000㎡, 건축면적 4999㎡·용적률 산정용 연면적 24999㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"제3종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"4999","far_gfa_m2":"24999","gross_floor_area_m2":"24999"}},{"case_id":"BND_Z05_EXACT","group":"boundary_3point","group_label":"경계 3점 (15)","description":"제3종일반주거지역 경계 EXACT: 대지 10000㎡, 건축면적 5000㎡·용적률 산정용 연면적 25000㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"제3종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"25000","gross_floor_area_m2":"25000"}},{"case_id":"BND_Z05_PLUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"제3종일반주거지역 경계 PLUS: 대지 10000㎡, 건축면적 5001㎡·용적률 산정용 연면적 25001㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"제3종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5001","far_gfa_m2":"25001","gross_floor_area_m2":"25001"}},{"case_id":"BND_Z08_MINUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"일반상업지역 경계 MINUS: 대지 10000㎡, 건축면적 5999㎡·용적률 산정용 연면적 79999㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"일반상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5999","far_gfa_m2":"79999","gross_floor_area_m2":"79999","seoul_downtown":"해당 없음","residential_complex":"해당 없음"}},{"case_id":"BND_Z08_EXACT","group":"boundary_3point","group_label":"경계 3점 (15)","description":"일반상업지역 경계 EXACT: 대지 10000㎡, 건축면적 6000㎡·용적률 산정용 연면적 80000㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"일반상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"80000","gross_floor_area_m2":"80000","seoul_downtown":"해당 없음","residential_complex":"해당 없음"}},{"case_id":"BND_Z08_PLUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"일반상업지역 경계 PLUS: 대지 10000㎡, 건축면적 6001㎡·용적률 산정용 연면적 80001㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"일반상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6001","far_gfa_m2":"80001","gross_floor_area_m2":"80001","seoul_downtown":"해당 없음","residential_complex":"해당 없음"}},{"case_id":"BND_Z13_MINUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"준공업지역 경계 MINUS: 대지 10000㎡, 건축면적 5999㎡·용적률 산정용 연면적 39999㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"준공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5999","far_gfa_m2":"39999","gross_floor_area_m2":"39999","jun_gongup_special":"해당 없음"}},{"case_id":"BND_Z13_EXACT","group":"boundary_3point","group_label":"경계 3점 (15)","description":"준공업지역 경계 EXACT: 대지 10000㎡, 건축면적 6000㎡·용적률 산정용 연면적 40000㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"준공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6000","far_gfa_m2":"40000","gross_floor_area_m2":"40000","jun_gongup_special":"해당 없음"}},{"case_id":"BND_Z13_PLUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"준공업지역 경계 PLUS: 대지 10000㎡, 건축면적 6001㎡·용적률 산정용 연면적 40001㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"준공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"6001","far_gfa_m2":"40001","gross_floor_area_m2":"40001","jun_gongup_special":"해당 없음"}},{"case_id":"BND_Z16_MINUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"자연녹지지역 경계 MINUS: 대지 10000㎡, 건축면적 1999㎡·용적률 산정용 연면적 4999㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"자연녹지지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"1999","far_gfa_m2":"4999","gross_floor_area_m2":"4999"}},{"case_id":"BND_Z16_EXACT","group":"boundary_3point","group_label":"경계 3점 (15)","description":"자연녹지지역 경계 EXACT: 대지 10000㎡, 건축면적 2000㎡·용적률 산정용 연면적 5000㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"자연녹지지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"2000","far_gfa_m2":"5000","gross_floor_area_m2":"5000"}},{"case_id":"BND_Z16_PLUS","group":"boundary_3point","group_label":"경계 3점 (15)","description":"자연녹지지역 경계 PLUS: 대지 10000㎡, 건축면적 2001㎡·용적률 산정용 연면적 5001㎡ (ε=1㎡=0.01%p) → 건폐율·용적률 기대 상태 분리 검증","input":{"zone_type":"자연녹지지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"2001","far_gfa_m2":"5001","gross_floor_area_m2":"5001"}},{"case_id":"RND_UNDER_59_996","group":"rounding_boundary","group_label":"반올림 경계 (2)","description":"제2종일반주거지역 반올림 경계: 대지 25000㎡, 건축면적 14999㎡ — 정확값 59.996% → 표시 60.00%·적합","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"25000","building_area_m2":"14999","far_gfa_m2":"10000","gross_floor_area_m2":"20000"}},{"case_id":"RND_OVER_60_004","group":"rounding_boundary","group_label":"반올림 경계 (2)","description":"제2종일반주거지역 반올림 경계: 대지 25000㎡, 건축면적 15001㎡ — 정확값 60.004% → 표시 60.00%·상한 초과","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"25000","building_area_m2":"15001","far_gfa_m2":"10000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_01_MULTI_ZONE_PRIORITY","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"복수 용도지역 + 지구단위계획 있음 → 우선순위 미확정 > 별도 검토","input":{"zone_type":"복수 용도지역","district_unit_plan":"있음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_02_DUP_PLAN_YES","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"지구단위계획·특례 있음 → 양행 별도 검토","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"있음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_03_DUP_PLAN_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"지구단위계획·특례 모름(null) → 양행 미확정","input":{"zone_type":"제2종일반주거지역","district_unit_plan":null,"site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_04_ZERO_SITE_PRIORITY","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"대지면적 0 + 지구단위계획 있음 → 우선순위 입력 오류 > 별도 검토","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"있음","site_area_m2":"0","building_area_m2":"5000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_05_NEG_BUILDING","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"건축면적 음수 → 건폐율 행만 입력 오류, 용적률 행 독립 판정(150% 적합)","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"-1","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_06_MISSING_SITE","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"대지면적 누락 → 양행 입력 오류","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","building_area_m2":"5000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_07_BUILDING_GT_SITE","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"건축면적 > 대지면적 → 건폐율 행만 입력 오류, 용적률 행 독립 판정(150% 적합)","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"12000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_08_GFA_CONFLICT","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"용적률 산정용 연면적 > 전체 연면적 → 용적률 행만 입력 오류, 건폐율 행 독립 판정(50% 적합)","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"25000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_09_GROSS_LT_BUILDING","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"전체 연면적 < 건축면적 → 양행 입력 오류(면적 체계 모순)","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"3000","gross_floor_area_m2":"4000"}},{"case_id":"NEG_10_ZONE_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"용도지역 모름(null) → 양행 미확정","input":{"zone_type":null,"district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"15000","gross_floor_area_m2":"20000"}},{"case_id":"NEG_11_FAR_GFA_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"용적률 산정용 연면적 모름(null) → 용적률 행만 미확정, 건폐율 행 독립 판정(50% 적합)","input":{"zone_type":"제2종일반주거지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":null,"gross_floor_area_m2":"20000"}},{"case_id":"NEG_12_DOWNTOWN_YES","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"일반상업 + 서울도심=해당 → 용적률 행 별도 검토, 건폐율 행 독립 판정(50% 적합). 비대상 jun_gongup_special은 not_applicable","input":{"zone_type":"일반상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"70000","gross_floor_area_m2":"80000","seoul_downtown":"해당","residential_complex":"해당 없음"}},{"case_id":"NEG_13_DOWNTOWN_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"중심상업 + 서울도심=모름(null) → 용적률 행 미확정, 건폐율 행 독립 판정(50% 적합). null(unknown) vs 키 없음(not_applicable) 구분","input":{"zone_type":"중심상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"70000","gross_floor_area_m2":"80000","seoul_downtown":null,"residential_complex":"해당 없음"}},{"case_id":"NEG_14_RESIDENTIAL_COMPLEX_YES","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"근린상업 + 주거복합건물=해당 → 용적률 행 별도 검토, 건폐율 행 독립 판정(50% 적합)","input":{"zone_type":"근린상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"40000","gross_floor_area_m2":"50000","seoul_downtown":"해당 없음","residential_complex":"해당"}},{"case_id":"NEG_15_JUNGONGUP_SPECIAL_YES","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"준공업 + 공동주택 등 별도 기준=해당 → 용적률 행 별도 검토, 건폐율 행 독립 판정(50% 적합)","input":{"zone_type":"준공업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"30000","gross_floor_area_m2":"40000","jun_gongup_special":"해당"}},{"case_id":"NEG_16_CONDITIONAL_MISSING","group":"negative","group_label":"음성·미확정·우선순위 (16)","description":"일반상업 + 서울도심 해당 여부 미선택(필수 선택 누락) → 용적률 행 입력 오류, 건폐율 행 독립 판정(50% 적합)","input":{"zone_type":"일반상업지역","district_unit_plan":"없음","site_area_m2":"10000","building_area_m2":"5000","far_gfa_m2":"70000","gross_floor_area_m2":"80000","residential_complex":"해당 없음"}}];
+
+const QUICK_CASE_IDS = [
+  'CAP_Z04',
+  'RND_UNDER_59_996',
+  'RND_OVER_60_004',
+  'NEG_11_FAR_GFA_UNKNOWN',
+  'NEG_12_DOWNTOWN_YES',
+  'NEG_13_DOWNTOWN_UNKNOWN',
+  'NEG_16_CONDITIONAL_MISSING',
+];
+
+/* 닫힌 행 사유의 짧은 라벨 — 행별로 어떤 조건 때문인지 바로 보이게 (뮤즈 Step 2 의견 ②) */
+const REASON_SHORT = {
+  '용도지역 확인 필요': '용도지역 모름',
+  '복수 용도지역(가중평균 별도 검토)': '복수 용도지역',
+  '지구단위계획·특례 여부 확인 필요': '지구단위계획 모름',
+  '지구단위계획·특례 있음(완화·강화 미반영)': '지구단위계획 있음',
+  '용적률 산정용 연면적 미입력': '산정용 연면적 모름',
+  '서울도심 해당 여부 확인 필요': '서울도심 모름',
+  '서울도심 단서 적용(별표 5 범역·부칙 제13조④ 확인 필요)': '서울도심 해당',
+  '주거복합건물 해당 여부 확인 필요': '주거복합 모름',
+  '주거복합건물 별표 16 별도 기준': '주거복합 해당',
+  '준공업 공동주택 등 해당 여부 확인 필요': '준공업 별도 기준 모름',
+  '준공업 공동주택 등 별표 17 별도 기준': '준공업 별도 기준',
+  '용도지역 미선택': '용도지역 미선택',
+  '용도지역 값 확인 불가': '용도지역 값 확인 불가',
+  '지구단위계획·특례 여부 미선택': '지구단위계획 미선택',
+  '지구단위계획·특례 여부 값 확인 불가': '지구단위계획 값 확인 불가',
+  '대지면적 미입력': '대지면적 미입력',
+  '대지면적 0 이하': '대지면적 0 이하',
+  '건축면적 미입력': '건축면적 미입력',
+  '건축면적 0 이하': '건축면적 0 이하',
+  '건축면적 > 대지면적(면적 확인 필요)': '건축면적 > 대지면적',
+  '전체 연면적 0 이하': '전체 연면적 0 이하',
+  '전체 연면적 < 건축면적(모순 입력)': '전체 연면적 < 건축면적',
+  '용적률 산정용 연면적 0 이하': '산정용 연면적 0 이하',
+  '용적률 산정용 연면적 > 전체 연면적(모순 입력)': '산정용 연면적 > 전체 연면적',
+  '서울도심 해당 여부 미선택(필수 선택 누락)': '서울도심 미선택',
+  '주거복합건물 해당 여부 미선택(필수 선택 누락)': '주거복합 미선택',
+  '준공업 공동주택 등 해당 여부 미선택(필수 선택 누락)': '준공업 별도 기준 미선택',
+  '조건부 입력 값 확인 불가': '조건부 입력 값 확인 불가',
+};
+
+const COND_FIELD_LABELS = {
+  seoul_downtown: '서울도심',
+  residential_complex: '주거복합',
+  jun_gongup_special: '준공업 별도기준',
+};
+
+const STATUS_CLASS = {
+  '적합': 'status-ok',
+  '상한 초과': 'status-exceed',
+  '별도 검토': 'status-review',
+  '미확정': 'status-undetermined',
+  '입력 오류': 'status-error',
+};
+
+/* =====================================================================
+ * 5. 화면 동작
+ * ===================================================================== */
+function zoneSelectState() {
+  const val = $('#zoneType').value;
+  if (val === '') return { raw: MISSING, zone: null };
+  if (val === '모름') return { raw: null, zone: null };
+  if (val === ZONE_MULTI) return { raw: ZONE_MULTI, zone: null };
+  if (HAS(CAP_TABLE, val)) return { raw: val, zone: CAP_TABLE[val] };
+  return { raw: val, zone: null };
+}
+
+function activeConditionalFields() {
+  const state = zoneSelectState();
+  return state.zone !== null ? state.zone.conditional_fields : [];
+}
+
+function pendingConditionalCount() {
+  const applicable = activeConditionalFields();
+  let count = 0;
+  for (let i = 0; i < applicable.length; i++) {
+    const field = applicable[i];
+    const checked = document.querySelector('input[name="cond_' + field + '"]:checked');
+    if (!checked) count += 1;
+  }
+  return count;
+}
+
+function updateCondNote(field) {
+  const note = document.getElementById('note_' + field);
+  const q = document.querySelector('.cond-q[data-field="' + field + '"]');
+  if (!note || !q) return;
+  if (q.hidden) { note.hidden = true; return; }
+  const checked = document.querySelector('input[name="cond_' + field + '"]:checked');
+  note.hidden = !(checked && checked.value === '모름');
+}
+
+function syncConditionalRows() {
+  const applicable = activeConditionalFields();
+  $('#conditionalBlock').hidden = applicable.length === 0;
+  CONDITIONAL_FIELDS.forEach((field) => {
+    const q = document.querySelector('.cond-q[data-field="' + field + '"]');
+    q.hidden = applicable.indexOf(field) < 0;
+    updateCondNote(field);
+  });
+}
+
+function resetConditionalSelections() {
+  CONDITIONAL_FIELDS.forEach((field) => {
+    document.querySelectorAll('input[name="cond_' + field + '"]').forEach((r) => { r.checked = false; });
+  });
+  CONDITIONAL_FIELDS.forEach(updateCondNote);
+}
+
+function updateCondPendingNotice() {
+  const el = $('#condPendingNote');
+  const pending = pendingConditionalCount();
+  if (pending > 0) {
+    el.hidden = false;
+    el.textContent = '조건부 질문 ' + pending + '개 미선택 — 이대로 검산하면 용적률 행이 입력 오류(필수 선택 누락)로 표시됩니다';
+  } else {
+    el.hidden = true;
+    el.textContent = '';
+  }
+}
+
+function readInput() {
+  const input = {};
+  const zoneSel = $('#zoneType').value;
+  if (zoneSel !== '') input.zone_type = zoneSel === '모름' ? null : zoneSel;
+  const planSel = $('#districtPlan').value;
+  if (planSel !== '') input.district_unit_plan = planSel === '모름' ? null : planSel;
+
+  const site = $('#siteArea').value;
+  if (site.trim() !== '') input.site_area_m2 = site;
+  const building = $('#buildingArea').value;
+  if (building.trim() !== '') input.building_area_m2 = building;
+  const gross = $('#grossArea').value;
+  if (gross.trim() !== '') input.gross_floor_area_m2 = gross;
+
+  if ($('#farGfaUnknown').checked) {
+    input.far_gfa_m2 = null;
+  } else {
+    const far = $('#farGfa').value;
+    if (far.trim() !== '') input.far_gfa_m2 = far;
+  }
+
+  const applicable = activeConditionalFields();
+  CONDITIONAL_FIELDS.forEach((field) => {
+    if (applicable.indexOf(field) < 0) return;
+    const checked = document.querySelector('input[name="cond_' + field + '"]:checked');
+    if (checked) input[field] = checked.value === '모름' ? null : checked.value;
+  });
+  return input;
+}
+
+function applyInput(inp) {
+  /* 용도지역 */
+  let zoneVal = '';
+  if (HAS(inp, 'zone_type')) {
+    const z = inp.zone_type;
+    if (z === null || z === '모름' || z === '') zoneVal = '모름';
+    else if (HAS(CAP_TABLE, z)) zoneVal = z;
+    else if (HAS(ZONE_BY_CODE, z)) zoneVal = ZONE_BY_CODE[z];
+    else if (z === ZONE_MULTI) zoneVal = ZONE_MULTI;
+  }
+  $('#zoneType').value = zoneVal;
+
+  /* 지구단위계획 */
+  let planVal = '';
+  if (HAS(inp, 'district_unit_plan')) {
+    const p = inp.district_unit_plan;
+    if (p === null || p === '모름') planVal = '모름';
+    else if (p === '있음' || p === '없음') planVal = p;
+  }
+  $('#districtPlan').value = planVal;
+
+  /* 면적 입력 */
+  $('#siteArea').value = (HAS(inp, 'site_area_m2') && inp.site_area_m2 !== null) ? String(inp.site_area_m2) : '';
+  $('#buildingArea').value = (HAS(inp, 'building_area_m2') && inp.building_area_m2 !== null) ? String(inp.building_area_m2) : '';
+  $('#grossArea').value = (HAS(inp, 'gross_floor_area_m2') && inp.gross_floor_area_m2 !== null) ? String(inp.gross_floor_area_m2) : '';
+
+  const farNull = HAS(inp, 'far_gfa_m2') && inp.far_gfa_m2 === null;
+  $('#farGfaUnknown').checked = farNull;
+  $('#farGfa').value = (HAS(inp, 'far_gfa_m2') && inp.far_gfa_m2 !== null) ? String(inp.far_gfa_m2) : '';
+  $('#farGfa').disabled = farNull;
+
+  /* 조건부 질문: 초기화 후 픽스처 값 적용 */
+  resetConditionalSelections();
+  syncConditionalRows();
+  CONDITIONAL_FIELDS.forEach((field) => {
+    if (!HAS(inp, field)) return;
+    const v = inp[field];
+    const target = v === null ? '모름' : v;
+    document.querySelectorAll('input[name="cond_' + field + '"]').forEach((r) => {
+      if (r.value === target) r.checked = true;
+    });
+    updateCondNote(field);
+  });
+}
+
+function shortExact(pct) {
+  if (pct === null || pct === undefined) return '';
+  return pct.length > 26 ? pct.slice(0, 26) + '…' : pct;
+}
+
+function renderRow(rowEl, row) {
+  rowEl.dataset.status = row.status;
+  rowEl.dataset.reason = row.reason || '';
+  rowEl.dataset.cap = row.cap_pct || '';
+  rowEl.dataset.computed = row.computed_display || '';
+  rowEl.dataset.marginDirection = row.margin_direction || '';
+  rowEl.dataset.margin = row.margin_display || '';
+  rowEl.dataset.allowed = row.allowed_area_display || '';
+  rowEl.dataset.article = row.article || '';
+
+  const badge = rowEl.querySelector('[data-role="badge"]');
+  badge.className = 'badge ' + (STATUS_CLASS[row.status] || '');
+  badge.textContent = row.status;                       /* 배지 텍스트 항상 노출 */
+
+  const reasonShortEl = rowEl.querySelector('[data-role="reasonShort"]');
+  const rowReasonEl = rowEl.querySelector('[data-role="rowReason"]');
+  const closed = row.cap_pct === null;
+
+  if (closed) {
+    const shortLabel = REASON_SHORT[row.reason] || row.reason || '';
+    reasonShortEl.hidden = !shortLabel;
+    reasonShortEl.textContent = shortLabel;
+    rowReasonEl.hidden = !row.reason;
+    rowReasonEl.textContent = row.reason ? ('사유: ' + row.reason) : '';
+
+    rowEl.querySelector('[data-role="computed"]').textContent = '—';
+    rowEl.querySelector('[data-role="computed"]').classList.add('empty');
+    rowEl.querySelector('[data-role="computedExact"]').textContent = '';
+    rowEl.querySelector('[data-role="cap"]').textContent = '—';
+    rowEl.querySelector('[data-role="cap"]').classList.add('empty');
+    rowEl.querySelector('[data-role="allowed"]').textContent = '—';
+    rowEl.querySelector('[data-role="allowed"]').classList.add('empty');
+    const marginEl = rowEl.querySelector('[data-role="margin"]');
+    marginEl.innerHTML = '';
+    const dash = document.createElement('span');
+    dash.className = 'margin-val empty';
+    dash.textContent = '—';
+    marginEl.appendChild(dash);
+  } else {
+    reasonShortEl.hidden = true;
+    reasonShortEl.textContent = '';
+    rowReasonEl.hidden = true;
+    rowReasonEl.textContent = '';
+
+    const computedEl = rowEl.querySelector('[data-role="computed"]');
+    computedEl.textContent = row.computed_display;
+    computedEl.classList.remove('empty');
+    rowEl.querySelector('[data-role="computedExact"]').textContent = '정확값 ' + shortExact(row.computed_pct) + '%';
+
+    const capEl = rowEl.querySelector('[data-role="cap"]');
+    capEl.textContent = row.cap_pct + '%';
+    capEl.classList.remove('empty');
+
+    const allowedEl = rowEl.querySelector('[data-role="allowed"]');
+    allowedEl.textContent = row.allowed_area_display;
+    allowedEl.classList.remove('empty');
+
+    const marginEl = rowEl.querySelector('[data-role="margin"]');
+    marginEl.innerHTML = '';
+    const dirEl = document.createElement('span');
+    dirEl.className = 'margin-dir ' + (row.margin_direction === '초과' ? 'over' : 'ok');
+    dirEl.textContent = row.margin_direction;
+    const valEl = document.createElement('span');
+    valEl.className = 'margin-val';
+    valEl.textContent = row.margin_display;
+    marginEl.appendChild(dirEl);
+    marginEl.appendChild(valEl);
+  }
+
+  rowEl.querySelector('[data-role="article"]').textContent = row.article || '—';
+}
+
+function zoneSummaryText(res) {
+  if (res.zone.name) return '용도지역: ' + res.zone.name + ' (' + res.zone.code + ')';
+  if (res.zone.input === ZONE_MULTI) return '용도지역: 복수 용도지역';
+  if (res.zone.input === null) return '용도지역: 모름(null)';
+  return '용도지역: 미선택';
+}
+
+function renderResult(res) {
+  $('#zoneSummary').textContent = zoneSummaryText(res);
+
+  const condSummary = $('#condSummary');
+  condSummary.innerHTML = '';
+  CONDITIONAL_FIELDS.forEach((field) => {
+    const info = res.conditional_inputs[field];
+    if (info.state === 'not_applicable') return;
+    const chip = document.createElement('span');
+    chip.className = 'cond-chip ' + info.state;
+    let label = COND_FIELD_LABELS[field] + ': ';
+    if (info.state === 'selected') label += info.value;
+    else if (info.state === 'unknown') label += '모름(null)';
+    else label += '미선택';
+    chip.textContent = label;
+    chip.dataset.field = field;
+    chip.dataset.state = info.state;
+    condSummary.appendChild(chip);
+  });
+
+  renderRow($('#rowBcr'), res.bcr);
+  renderRow($('#rowFar'), res.far);
+  $('#roundingNote').textContent = res.rounding_note;
+}
+
+function updateSummary(input) {
+  const chips = $('#summaryChips');
+  chips.innerHTML = '';
+  function add(text, cls) {
+    const span = document.createElement('span');
+    span.className = 'chip' + (cls ? ' ' + cls : '');
+    span.textContent = text;
+    chips.appendChild(span);
+  }
+  const z = $('#zoneType');
+  add(z.value === '' ? '용도지역 미선택' : ('용도지역 ' + z.options[z.selectedIndex].textContent.split(' (')[0]), z.value === '' ? 'warn' : '');
+  const p = $('#districtPlan');
+  add(p.value === '' ? '지구단위계획 미선택' : ('지구단위계획 ' + p.value));
+  add('대지 ' + ($('#siteArea').value.trim() || '미입력') + '㎡');
+  add('건축 ' + ($('#buildingArea').value.trim() || '미입력') + '㎡');
+  add('산정용 연면적 ' + ($('#farGfaUnknown').checked ? '모름' : ($('#farGfa').value.trim() || '미입력')) + '㎡');
+}
+
+let _lastInput = null;
+let _lastResult = null;
+
+function recalc() {
+  const input = readInput();
+  let res = null;
+  try {
+    res = evaluateBcrFar(input);
+  } catch (e) {
+    /* UI 입력은 문자열/null만 전달하므로 float 예외 외에는 발생하지 않는다 */
+    res = null;
+    console.error(e);
+  }
+  _lastInput = input;
+  _lastResult = res;
+  window.__bcInput = input;
+  window.__bcResult = res;
+  updateSummary(input);
+  updateCondPendingNotice();
+  if (res) renderResult(res);
+}
+
+/* ---------- 프리셋 ---------- */
+function findPresetIndex(caseId) {
+  for (let i = 0; i < PRESETS.length; i++) {
+    if (PRESETS[i].case_id === caseId) return i;
+  }
+  return -1;
+}
+
+function applyPreset(index) {
+  const preset = PRESETS[index];
+  if (!preset) return;
+  window.__bcPresetIndex = index;
+  window.__bcCaseId = preset.case_id;
+  applyInput(preset.input);
+  $('#presetSelect').value = String(index);
+  document.querySelectorAll('#presetButtons button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.caseId === preset.case_id);
+  });
+  recalc();
+}
+
+function renderPresets() {
+  const select = $('#presetSelect');
+  select.innerHTML = '';
+  const groups = [];
+  const byGroup = {};
+  PRESETS.forEach((p, i) => {
+    if (!byGroup[p.group]) {
+      byGroup[p.group] = { label: p.group_label, items: [] };
+      groups.push(p.group);
+    }
+    byGroup[p.group].items.push({ preset: p, index: i });
+  });
+  groups.forEach((g) => {
+    const og = document.createElement('optgroup');
+    og.label = byGroup[g].label;
+    byGroup[g].items.forEach((entry) => {
+      const opt = document.createElement('option');
+      opt.value = String(entry.index);
+      opt.textContent = entry.preset.case_id + ' — ' + entry.preset.description;
+      og.appendChild(opt);
+    });
+    select.appendChild(og);
+  });
+  select.addEventListener('change', () => { applyPreset(Number(select.value)); });
+
+  const quick = $('#presetButtons');
+  quick.innerHTML = '';
+  QUICK_CASE_IDS.forEach((caseId) => {
+    const idx = findPresetIndex(caseId);
+    if (idx < 0) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.caseId = caseId;
+    btn.textContent = caseId;
+    btn.addEventListener('click', () => applyPreset(idx));
+    quick.appendChild(btn);
+  });
+}
+
+function renderCapTable() {
+  const tbody = $('#capTableBody');
+  tbody.innerHTML = '';
+  _ZONE_ROWS.forEach((row) => {
+    const [code, name, bcrCap, farCap, , , conds] = row;
+    const tr = document.createElement('tr');
+    const condLabel = conds.length === 0 ? '—' : conds.map((f) => COND_FIELD_LABELS[f] + ' 해당 여부').join(', ');
+    tr.innerHTML = '<td>' + code + '</td><td>' + name + '</td><td>' + bcrCap + '%</td><td>' + farCap + '%</td><td class="cnote">' + condLabel + '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function renderFooter() {
+  $('#provenanceFooter').innerHTML =
+    '<div class="prov-spec">spec v' + SPEC_VERSION + ' · 기준 확인일 2026-12-18 · 픽스처 49케이스(정상 16 · 경계 15 · 반올림 2 · 음성 16)</div>' +
+    '<div>상한 출처: 서울특별시 도시계획 조례(서울특별시조례 제10139호, 2026. 7. 13. 시행) 제44조(건폐율)·제48조(용적률) / 국토의 계획 및 이용에 관한 법률 제77·78조, 시행령(대통령령 제36878호) 제84·85조 / 건축법(법률 제21880호) 제55·56조.</div>' +
+    '<div>경계 문구: ' + SCOPE_NOTICE + ' · 이 화면은 1차 참고 검산이며 법령 최종 판단이 아닙니다.</div>';
+}
+
+/* ---------- 초기화 ---------- */
+function init() {
+  /* 용도지역 변경 → 이전 조건부 선택값 초기화 후 다시 표시 (뮤즈 Step 2 의견 ①) */
+  $('#zoneType').addEventListener('change', () => {
+    resetConditionalSelections();
+    syncConditionalRows();
+    recalc();
+  });
+
+  $('#districtPlan').addEventListener('change', recalc);
+  ['#siteArea', '#buildingArea', '#grossArea'].forEach((sel) => {
+    $(sel).addEventListener('input', recalc);
+  });
+  $('#farGfa').addEventListener('input', recalc);
+  $('#farGfaUnknown').addEventListener('change', () => {
+    const checked = $('#farGfaUnknown').checked;
+    $('#farGfa').disabled = checked;
+    if (checked) $('#farGfa').value = '';
+    recalc();
+  });
+
+  CONDITIONAL_FIELDS.forEach((field) => {
+    document.querySelectorAll('input[name="cond_' + field + '"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        updateCondNote(field);
+        recalc();
+      });
+    });
+  });
+
+  $('#calcBtn').addEventListener('click', recalc);
+
+  renderPresets();
+  renderCapTable();
+  renderFooter();
+
+  const startIndex = findPresetIndex('CAP_Z04');
+  applyPreset(startIndex >= 0 ? startIndex : 0);
+  window.__bcReady = true;
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+/* ---------- 검증 훅 ---------- */
+window.__evaluateBcrFar = evaluateBcrFar;
+window.__parseDecString = parseDecString;
+window.__PRESETS = PRESETS;
+window.__CONST = {
+  SPEC_VERSION: SPEC_VERSION,
+  SCOPE_NOTICE: SCOPE_NOTICE,
+  ROUNDING_NOTE: ROUNDING_NOTE,
+  CONDITIONAL_FIELDS: CONDITIONAL_FIELDS,
+  CAP_TABLE: CAP_TABLE,
+  ZONE_BY_CODE: ZONE_BY_CODE,
+};
+window.__compareWithExpected = function (cases) {
+  const CHECKED_FIELDS = [
+    'status', 'reason', 'cap_pct', 'computed_pct', 'computed_display',
+    'margin_pctp', 'margin_direction', 'margin_display', 'allowed_area_m2', 'allowed_area_display',
+  ];
+  const mismatches = [];
+  for (let i = 0; i < cases.length; i++) {
+    const c = cases[i];
+    let result;
+    try {
+      result = evaluateBcrFar(c.input);
+    } catch (e) {
+      mismatches.push([c.case_id, 'exception', String(e)]);
+      continue;
+    }
+    ['bcr', 'far'].forEach((rowName) => {
+      CHECKED_FIELDS.forEach((field) => {
+        if (c.expected[rowName][field] !== result[rowName][field]) {
+          mismatches.push([c.case_id, rowName, field]);
+        }
+      });
+    });
+  }
+  return mismatches;
+};
+</script>
+</body>
+</html>

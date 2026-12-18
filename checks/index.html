@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="서울특별시 기준 한국 건축 실무 1차 참고 검산 도구 모음 — 주차대수·법정면적, 대지안의 공지, 건폐율·용적률, 정북방향 일조권 사선제한">
+<title>건축 실무 1차 검산기 모음 — 서울특별시 기준</title>
+<style>
+:root{
+  --bg:#eef1f5; --paper:#ffffff; --ink:#14202e; --muted:#5a6674;
+  --line:#d5dce5; --line-soft:#e6ebf1;
+  --navy:#1d4e89; --navy-dark:#12355f; --navy-soft:#e8f0f9;
+  --amber-bg:#fff8ec; --amber-line:#d8962b; --amber-dark:#7a4500;
+  --green:#0f6b3f; --green-bg:#e6f4ec; --green-line:#9fd3b4;
+  --radius:14px;
+  --font:"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.58;word-break:keep-all;overflow-wrap:anywhere;}
+a{color:inherit}
+.page{max-width:1080px;margin:0 auto;padding:28px 20px calc(56px + env(safe-area-inset-bottom));}
+
+/* 상단 경계 배너 */
+.boundary{display:flex;align-items:flex-start;gap:11px;background:#182a3d;color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:22px;box-shadow:0 6px 18px rgba(18,42,61,.14);}
+.boundary .mark{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#f2b134;color:#3a2600;font-weight:900;font-size:13px;align-items:center;justify-content:center;flex:none;margin-top:1px;}
+.boundary strong{display:block;font-size:14px;font-weight:800;letter-spacing:-.005em;}
+.boundary span{display:block;font-size:12px;color:#c9d6e4;margin-top:2px;}
+
+/* 문서 머리 */
+.doc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:8px;}
+.eyebrow{margin:0 0 6px;font-size:11.5px;font-weight:800;letter-spacing:.14em;color:var(--navy);text-transform:uppercase;}
+h1{margin:0;font-size:27px;line-height:1.3;font-weight:800;letter-spacing:-.015em;color:#102339;}
+.doc-sub{margin:8px 0 0;color:var(--muted);font-size:13px;}
+.doc-meta{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.6;}
+.doc-meta b{color:#22364d;font-weight:700;}
+.rule{height:2px;background:#102339;border-radius:2px;margin:16px 0 22px;opacity:.9;}
+
+/* 도구 카드 그리드 */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.card{position:relative;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 18px;box-shadow:0 6px 22px rgba(20,32,46,.05);text-decoration:none;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;}
+.card:hover,.card:focus-visible{transform:translateY(-2px);border-color:#9db5d1;box-shadow:0 12px 28px rgba(20,32,46,.11);outline:none;}
+.card:focus-visible{box-shadow:0 0 0 3px rgba(29,78,137,.28),0 12px 28px rgba(20,32,46,.11);}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+.num{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--navy);letter-spacing:.04em;}
+.ver{display:inline-flex;align-items:center;font-size:11px;font-weight:800;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;letter-spacing:.02em;white-space:nowrap;}
+.ver.draft{background:#6b7a8d;}
+.card h2{margin:0 0 7px;font-size:18px;line-height:1.35;font-weight:800;letter-spacing:-.01em;color:#102339;}
+.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.62;flex:1 1 auto;}
+.scope{margin-top:12px !important;color:#2c3e52 !important;font-size:12.5px !important;}
+.scope b{color:var(--navy-dark);font-weight:700;}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);}
+.tag{font-size:11px;font-weight:700;color:#7a4500;background:#fff0d6;border:1px solid #e7bd72;border-radius:999px;padding:1px 9px;white-space:nowrap;}
+.open{font-size:13px;font-weight:800;color:var(--navy);white-space:nowrap;}
+.open::after{content:" →";}
+
+/* 하단 안내 */
+.notes{margin-top:22px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;box-shadow:0 6px 22px rgba(20,32,46,.04);}
+.notes h3{margin:0 0 8px;font-size:13px;font-weight:800;color:#102339;letter-spacing:-.005em;}
+.notes ul{margin:0;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:1.7;}
+.notes li strong{color:#2c3e52;font-weight:700;}
+footer{margin-top:20px;color:#7c8896;font-size:11.5px;line-height:1.7;}
+footer code{font-family:var(--mono);font-size:11px;background:#e5eaf1;border:1px solid #d5dce5;border-radius:5px;padding:1px 5px;color:#31455c;}
+
+@media (max-width:760px){
+  .page{padding:18px 14px calc(44px + env(safe-area-inset-bottom));}
+  .grid{grid-template-columns:1fr;gap:13px;}
+  h1{font-size:22px;}
+  .doc-head{align-items:flex-start;}
+  .doc-meta{text-align:left;}
+  .rule{margin:12px 0 16px;}
+  .card{padding:17px 16px 15px;}
+  .card h2{font-size:17px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .card{transition:none;}
+  .card:hover{transform:none;}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="boundary" role="note">
+    <span class="mark" aria-hidden="true">!</span>
+    <div>
+      <strong>1차 참고 검산 도구 · 확정 아님</strong>
+      <span>법령 최종 판단이 아닌 1차 검산·예외 알림 도구입니다. 실제 인허가 판정은 최신 법령·조례 원문과 해당 지자체 확인으로 검증하세요.</span>
+    </div>
+  </div>
+
+  <header class="doc-head">
+    <div>
+      <p class="eyebrow">Seoul · Architectural Pre-check</p>
+      <h1>건축 실무 1차 검산기 모음</h1>
+      <p class="doc-sub">서울특별시 기준 · 단일 HTML/JS · 설치 없이 브라우저에서 바로 계산</p>
+    </div>
+    <div class="doc-meta">
+      <b>기준 확인일</b> 2026-12-17 ~ 2026-12-18<br>
+      <b>도구</b> 5종 (단일 파일 · 외부 의존 없음)
+    </div>
+  </header>
+  <div class="rule" aria-hidden="true"></div>
+
+  <main class="grid">
+
+    <a class="card" href="./parking-v03.html">
+      <div class="card-top">
+        <span class="num">01</span>
+        <span class="ver">spec v0.3</span>
+      </div>
+      <h2>주차대수·법정면적 1차 검산기</h2>
+      <p>시설 면적과 세대별 전용면적 구간으로 필요한 주차대수를 1차 산정하고, 누적 증축·용도변경과 설치제한지역 예외 신호를 함께 알려줍니다.</p>
+      <p class="scope"><b>핵심 범위</b> 근린생활시설 + 소규모 공동주택(다세대·도시형생활주택) · 서울특별시 주차장 설치 및 관리 조례</p>
+      <div class="card-foot">
+        <span class="tag">공개 테스트 기준</span>
+        <span class="open">바로 열기</span>
+      </div>
+    </a>
+
+    <a class="card" href="./parking-v04.html">
+      <div class="card-top">
+        <span class="num">02</span>
+        <span class="ver">spec v0.4</span>
+      </div>
+      <h2>주차대수·법정면적 1차 검산기</h2>
+      <p>사무소 용도 분류 경계와 용도별 기준면적을 분리 산정합니다. 허가 기준 용도와 구간 판정이 어긋나면 숫자 없이 ‘미확정 — 용도 확인 필요’로 표시합니다.</p>
+      <p class="scope"><b>핵심 범위</b> 사무소 용도 분류(30㎡ / 500㎡) · 일반업무 100㎡ · 공공업무 200㎡ · 근생 사무소 134㎡ · [별표 2] 제9호 현행화</p>
+      <div class="card-foot">
+        <span class="tag">공개 테스트 기준</span>
+        <span class="open">바로 열기</span>
+      </div>
+    </a>
+
+    <a class="card" href="./setback.html">
+      <div class="card-top">
+        <span class="num">03</span>
+        <span class="ver">spec v0.1</span>
+      </div>
+      <h2>대지안의 공지 1차 검산기</h2>
+      <p>용도지역과 건축물 용도에 따라 면별 건축선·인접대지경계선까지 필요한 최소 이격거리를 대조해 알려줍니다.</p>
+      <p class="scope"><b>핵심 범위</b> 서울특별시 기준 · 면별 건축선·인접대지경계선 최소 이격거리 · 서울 외 지역은 ‘미확정’ 처리</p>
+      <div class="card-foot">
+        <span class="tag">서울특별시 기준</span>
+        <span class="open">바로 열기</span>
+      </div>
+    </a>
+
+    <a class="card" href="./bcr-far.html">
+      <div class="card-top">
+        <span class="num">04</span>
+        <span class="ver">spec v0.1</span>
+      </div>
+      <h2>건폐율·용적률 1차 검산기</h2>
+      <p>대지면적과 건축면적·연면적을 입력하면 용도지역별 법정 상한과 대조해 건폐율·용적률 초과 여부를 1차 검산합니다.</p>
+      <p class="scope"><b>핵심 범위</b> 용도지역 16종 법정 상한 대조 · 서울특별시 도시계획 조례 제44조·제48조 · 지구단위계획·특례는 별도 검토</p>
+      <div class="card-foot">
+        <span class="tag">서울특별시 기준</span>
+        <span class="open">바로 열기</span>
+      </div>
+    </a>
+
+    <a class="card" href="./sunlight.html">
+      <div class="card-top">
+        <span class="num">05</span>
+        <span class="ver">spec v0.1</span>
+      </div>
+      <h2>정북방향 일조권 사선제한 1차 검산기</h2>
+      <p>내 대지와 정북방향 인접대지의 용도지역, 건축물 최고높이·부분별 높이 차등을 기준으로 정북방향 최소 이격거리를 대조합니다.</p>
+      <p class="scope"><b>핵심 범위</b> 전용·일반주거지역 높이 구간별 최소 이격거리 대조 · 2026. 11. 12. 이후 건축허가 신청·건축신고 기준</p>
+      <div class="card-foot">
+        <span class="tag">서울특별시 기준</span>
+        <span class="open">바로 열기</span>
+      </div>
+    </a>
+
+  </main>
+
+  <section class="notes" aria-label="이용 안내">
+    <h3>이용 안내</h3>
+    <ul>
+      <li><strong>단일 파일 도구</strong> — 모든 계산은 열려 있는 브라우저 안에서만 이루어지며, 입력값이 서버로 전송되거나 저장되지 않습니다.</li>
+      <li><strong>숫자가 나오지 않는 경우</strong> — 구간 판정이 어긋나거나 조건이 범위 밖이면 추정하지 않고 <strong>‘미확정’</strong> 또는 <strong>‘별도 검토’</strong>로 표시합니다.</li>
+      <li><strong>법령 기준</strong> — 서울특별시 조례·건축법 시행령 원문 확인일은 각 도구 상단에 표기되어 있습니다. 개정 시점에 따라 달라질 수 있으니 최종 판단 전 원문을 다시 확인하세요.</li>
+      <li><strong>도구별 버전</strong> — 주차대수·법정면적은 <code>spec v0.3</code>과 <code>spec v0.4</code>가 별도 파일로 운영됩니다.</li>
+    </ul>
+  </section>
+
+  <footer>
+    whoning/permit-timeline · <code>/checks/</code> · 법령 최종 판단이 아닌 1차 참고 검산 도구
+  </footer>
+
+</div>
+</body>
+</html>

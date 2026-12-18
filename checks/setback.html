@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대지안의 공지 1차 검산기 — spec v0.1 (서울특별시 기준)</title>
+<style>
+:root{
+  --bg:#eef1f5; --paper:#ffffff; --ink:#14202e; --muted:#5a6674;
+  --line:#d5dce5; --line-soft:#e6ebf1;
+  --navy:#1d4e89; --navy-dark:#12355f; --navy-soft:#e8f0f9;
+  --green:#0f6b3f; --green-bg:#e6f4ec; --green-line:#9fd3b4;
+  --blue:#1c4f9c; --blue-bg:#e4eefb;
+  --orange:#8a4b00; --orange-bg:#fff0d6; --orange-line:#e7bd72;
+  --red:#a5231b; --red-bg:#fdecea; --red-line:#e8b0aa;
+  --amber-card:#fff8ec; --amber-line:#d8962b; --amber-dark:#7a4500;
+  --teal:#0b5a63; --teal-bg:#e9f6f7; --teal-line:#8fc6cb;
+  --radius:14px;
+  --font:"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;}
+.page{max-width:1140px;margin:0 auto;padding:22px 20px calc(48px + env(safe-area-inset-bottom));}
+
+/* ---------- 문서 머리 ---------- */
+.doc-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap;}
+.doc-title{margin:0;font-size:23px;font-weight:800;letter-spacing:-.01em;color:#102339;}
+.doc-title .ver{font-size:11.5px;font-weight:700;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:6px;letter-spacing:.02em;}
+.doc-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px;}
+.doc-meta{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.5;}
+
+/* ---------- 상단 고정 배너 ---------- */
+.sticky-header{position:sticky;top:0;z-index:70;margin-bottom:16px;}
+.top-banner{display:flex;align-items:center;gap:10px;background:#182a3d;color:#fff;padding:10px 16px;border-radius:12px 12px 0 0;font-weight:800;font-size:14px;letter-spacing:-.005em;flex-wrap:wrap;}
+.tb-icon{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#f2b134;color:#3a2600;font-weight:900;justify-content:center;align-items:center;font-size:12px;flex:none;}
+.tb-sub{font-weight:600;font-size:11.5px;color:#c9d6e4;margin-left:auto;}
+.summary-bar{display:flex;align-items:flex-start;gap:10px;background:#f8fafc;border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:8px 14px 9px;box-shadow:0 4px 14px rgba(20,32,46,.08);}
+.summary-label{font-size:11.5px;font-weight:800;color:var(--navy);white-space:nowrap;padding-top:3px;letter-spacing:.01em;}
+.chips{display:flex;flex-wrap:wrap;gap:5px 6px;}
+.chip{display:inline-flex;align-items:center;background:#e9eef5;border:1px solid #cbd6e3;color:#22364d;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;white-space:nowrap;}
+.chip.warn{background:var(--red-bg);border-color:var(--red-line);color:var(--red);}
+
+/* ---------- 카드 공통 ---------- */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 22px rgba(20,32,46,.05);}
+.section-card{padding:18px 22px 22px;margin-bottom:16px;}
+.section-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid var(--line-soft);}
+.section-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;}
+.step-no{font-size:11px;font-weight:800;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;letter-spacing:.03em;white-space:nowrap;}
+.section-note{font-size:11.5px;color:var(--muted);margin-left:auto;}
+
+/* ---------- 프리셋 ---------- */
+.preset-bar{display:flex;flex-direction:column;gap:8px;background:#f4f7fb;border:1px solid var(--line-soft);border-radius:11px;padding:10px 12px;margin-bottom:16px;}
+.preset-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+.preset-label{font-size:12px;font-weight:800;color:var(--navy);white-space:nowrap;}
+.preset-select{height:33px;border:1px solid #bccad9;border-radius:8px;background:#fff;padding:0 8px;font-family:inherit;font-size:12.5px;flex:1 1 380px;max-width:620px;color:var(--ink);}
+.preset-buttons{display:flex;flex-wrap:wrap;gap:4px;}
+.preset-buttons button{border:1px solid #c3cfdd;background:#fff;color:#2a3d52;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.7;}
+.preset-buttons button:hover{background:#eaf1f9;}
+.preset-buttons button.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+.variant-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+.variant-row .vlab{font-size:11px;font-weight:800;color:#6b7c8f;white-space:nowrap;}
+.variant-row button{border:1px dashed #b7c6d6;background:#fff;color:#33465a;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;}
+.variant-row button.active{background:#dbe8f6;border-style:solid;border-color:var(--navy);color:var(--navy-dark);}
+
+/* ---------- 입력 ---------- */
+.sub-block{border:1px solid var(--line-soft);border-radius:12px;padding:12px 16px 13px;margin:0 0 13px;min-width:0;}
+.sub-block legend{font-weight:800;font-size:13.5px;padding:0 6px;color:#1c2f45;}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px;}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.field > label,.field-label{font-size:11.5px;font-weight:800;color:#3c5068;letter-spacing:.01em;}
+.field .hint{font-size:11px;color:var(--muted);font-weight:600;}
+input[type=text],select{font-family:inherit;font-size:13px;color:var(--ink);}
+input[type=text]{height:35px;border:1.5px solid #c5d0dd;border-radius:8px;padding:0 10px;background:#fff;width:100%;}
+select{height:35px;border:1.5px solid #c5d0dd;border-radius:8px;padding:0 8px;background:#fff;width:100%;}
+select:disabled,input[type=text]:disabled{background:#eff3f8;color:#9aa9ba;border-color:#dbe3ec;cursor:not-allowed;}
+input[type=text]:focus,select:focus,button:focus-visible{outline:2px solid #3c7cc4;outline-offset:1px;}
+.area-wrap{display:flex;align-items:center;gap:6px;}
+.area-wrap input{width:130px;flex:none;}
+.unit{font-size:12px;color:var(--muted);white-space:nowrap;}
+.inline-error{color:var(--red);background:var(--red-bg);border:1px solid var(--red-line);border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:700;line-height:1.5;}
+.segmented{display:flex;flex-wrap:wrap;gap:6px;}
+.segmented label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #c5d0dd;background:#fff;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700;cursor:pointer;color:#33465a;}
+.segmented input{accent-color:var(--navy);margin:0;}
+.segmented label:has(input:checked){border-color:var(--navy);background:var(--navy-soft);color:var(--navy-dark);}
+.check-label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#33465a;cursor:pointer;}
+.check-label input{accent-color:var(--navy);}
+.conditional{border-top:1px dashed var(--line-soft);margin-top:8px;padding-top:8px;}
+
+/* 면 구성 */
+.face-list{display:flex;flex-direction:column;gap:8px;}
+.face-row{display:grid;grid-template-columns:44px minmax(120px,1fr) minmax(190px,1.3fr) 168px 168px 40px;gap:6px 8px;align-items:end;border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px;background:#fbfcfe;}
+.face-id{display:inline-flex;width:34px;height:34px;border-radius:9px;background:var(--navy-soft);color:var(--navy-dark);border:1px solid #c3d5e8;align-items:center;justify-content:center;font-weight:900;font-size:14px;align-self:end;}
+.face-field{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.face-field span{font-size:10.5px;font-weight:800;color:#6b7c8f;letter-spacing:.01em;}
+.face-field select,.face-field input{height:32px;font-size:12.5px;}
+.row-remove{border:1px solid #d8c2c0;background:#fff;color:#8a3b36;border-radius:7px;padding:4px 7px;font-size:11.5px;cursor:pointer;font-family:inherit;height:32px;}
+.btn{border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:6px 13px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+.btn:hover{background:var(--navy-dark);}
+.btn.ghost{background:#fff;color:var(--navy);}
+.add-row-btn{margin-top:9px;}
+
+/* ---------- 결과 ---------- */
+.input-error-banner{background:var(--red-bg);border:1.5px solid var(--red-line);color:#7d1a14;font-weight:800;border-radius:10px;padding:9px 14px;margin-bottom:12px;font-size:13.5px;}
+.result-top{display:flex;gap:14px;align-items:stretch;flex-wrap:wrap;margin-bottom:14px;}
+.result-top-left{display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:220px;}
+.status-badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:7px 16px;font-size:14px;font-weight:800;border:1.5px solid;height:fit-content;white-space:nowrap;}
+.status-badge::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none;}
+.status-normal{color:var(--green);background:var(--green-bg);border-color:var(--green-line);}
+.status-review{color:var(--orange);background:var(--orange-bg);border-color:var(--orange-line);}
+.status-unknown{color:var(--red);background:var(--red-bg);border-color:var(--red-line);}
+.badge-caption{font-size:11px;color:var(--muted);line-height:1.5;}
+.count-card{flex:1;min-width:260px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f6f9fd;border:1px solid #d3dfec;border-radius:12px;padding:10px 14px;}
+.count-item{display:flex;flex-direction:column;gap:1px;min-width:78px;}
+.count-item b{font-size:19px;font-weight:800;line-height:1.2;}
+.count-item span{font-size:10.5px;font-weight:700;color:#63748a;}
+.count-item.ok b{color:var(--green);}
+.count-item.rev b{color:var(--orange);}
+.count-item.unk b{color:var(--red);}
+.count-sep{width:1px;align-self:stretch;background:#d7e1ec;}
+.count-note{font-size:11px;color:var(--muted);line-height:1.5;flex:1 1 180px;}
+
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;}
+.face-table{width:100%;border-collapse:collapse;min-width:720px;font-size:12.8px;}
+.face-table caption{text-align:left;font-size:11.5px;font-weight:800;color:#5a6b80;padding:9px 12px 6px;background:#f8fafc;}
+.face-table th{background:#eef3f9;color:#31465e;font-size:11.5px;font-weight:800;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.face-table td{padding:9px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+.face-table tr:last-child td{border-bottom:none;}
+.face-key{display:flex;align-items:center;gap:8px;}
+.face-key .fid{display:inline-flex;width:26px;height:26px;border-radius:8px;background:var(--navy-soft);border:1px solid #c3d5e8;color:var(--navy-dark);font-weight:900;justify-content:center;align-items:center;font-size:12.5px;flex:none;}
+.face-key .flabel{font-weight:700;color:#22364d;}
+.btype{font-weight:700;color:#2d4258;display:block;}
+.btype-sub{display:block;font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px;}
+
+.measure-line{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;padding:2px 0;}
+.measure-line + .measure-line{border-top:1px dashed var(--line-soft);margin-top:3px;padding-top:5px;}
+.mtag{display:inline-flex;font-size:10px;font-weight:800;color:#4a5d73;background:#e9eef5;border:1px solid #cfdae7;border-radius:5px;padding:0 6px;line-height:1.7;white-space:nowrap;}
+.dist{font-size:15.5px;font-weight:800;color:#0f2f55;letter-spacing:-.01em;}
+.dist .du{font-size:11.5px;font-weight:700;color:#334f6d;margin-left:1px;}
+.dist-none{font-size:12.5px;font-weight:800;color:#8a4b00;background:#fff3de;border:1px dashed #d79a3f;border-radius:6px;padding:1px 8px;white-space:nowrap;}
+.dist-none.unknown{color:#8d221b;background:#fdecea;border-color:#d99b95;}
+.article{display:block;font-size:11px;color:#4f627a;font-weight:600;line-height:1.5;}
+.article + .article{border-top:1px dashed var(--line-soft);margin-top:4px;padding-top:4px;}
+.article .acode{font-weight:800;color:#33465a;}
+.mnote{display:block;font-size:10.8px;color:#7a5a1f;background:#fffaf0;border-left:3px solid #e3bb72;padding:2px 7px;margin-top:3px;border-radius:0 5px 5px 0;}
+.reason{display:block;font-size:11px;color:#8a4b00;line-height:1.5;margin-top:3px;}
+.reason.unknown{color:#8d221b;}
+.face-note{display:block;font-size:10.8px;color:#4f627a;margin-top:4px;line-height:1.5;}
+
+.face-badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:800;border:1.5px solid;white-space:nowrap;}
+.face-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
+
+.case-notes{margin-top:12px;display:flex;flex-direction:column;gap:4px;}
+.case-note{font-size:12px;font-weight:700;color:#1f4b7a;background:#eaf2fb;border:1px solid #c2d6ea;border-left:5px solid var(--navy);border-radius:0 8px 8px 0;padding:5px 11px;line-height:1.6;}
+
+/* 민법 참고 카드 */
+.civil-card{margin-top:16px;background:var(--teal-bg);border:1.5px solid var(--teal-line);border-left:7px solid var(--teal);border-radius:12px;padding:13px 16px 14px;}
+.civil-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:4px;}
+.civil-head h3{margin:0;font-size:14.5px;font-weight:800;color:#08444b;}
+.civil-tag{font-size:10.5px;font-weight:900;color:#fff;background:var(--teal);border-radius:5px;padding:1px 7px;letter-spacing:.02em;}
+.civil-desc{margin:0 0 8px;font-size:11.5px;color:#2a6b72;font-weight:600;line-height:1.6;}
+.civil-table{width:100%;border-collapse:collapse;font-size:12.3px;background:#fff;border-radius:9px;overflow:hidden;}
+.civil-table th{background:#dff0f2;color:#0b4a51;font-size:11px;font-weight:800;text-align:left;padding:6px 10px;}
+.civil-table td{padding:7px 10px;border-top:1px solid #d5ebed;vertical-align:top;}
+.civil-table .cdist{font-weight:800;font-size:14px;color:#0b5a63;white-space:nowrap;}
+.civil-empty{margin:0;font-size:12px;color:#4a7c82;font-weight:600;}
+.civil-note{margin:8px 0 0;font-size:10.8px;color:#3d757c;line-height:1.55;}
+
+/* 경계 3점 */
+.probe-card{margin-top:16px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:12px 14px 13px;}
+.probe-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+.probe-head h3{margin:0;font-size:13.5px;font-weight:800;color:#22364d;}
+.probe-head .sub{font-size:11px;color:var(--muted);}
+.probe-table{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border-radius:8px;overflow:hidden;}
+.probe-table th{background:#eaf0f7;color:#31465e;font-size:10.8px;font-weight:800;text-align:left;padding:5px 9px;}
+.probe-table td{padding:5px 9px;border-top:1px solid var(--line-soft);}
+.probe-table .parea{font-weight:800;color:#22364d;white-space:nowrap;}
+
+/* 별도 검토 */
+.review-list{list-style:none;margin:0;padding:0;}
+.review-item{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;padding:8px 0;border-top:1px dashed #e3c188;}
+.review-item:first-child{border-top:none;}
+.review-label{font-size:12px;font-weight:800;color:#7a3b00;background:#fde7c2;border-radius:6px;padding:1px 8px;height:fit-content;white-space:nowrap;}
+.review-value{font-size:12.5px;font-weight:600;color:#4a2b00;line-height:1.6;}
+.review-empty{color:#9a7b4c;font-size:12.5px;padding:6px 0;}
+
+.provenance-footer{margin-top:14px;padding-top:11px;border-top:1px solid var(--line-soft);font-size:11.5px;color:var(--muted);line-height:1.7;}
+.prov-line::before{content:"· ";font-weight:800;}
+.prov-spec{font-weight:800;color:#3a4b5e;margin-top:2px;}
+.page-foot{font-size:11.5px;color:var(--muted);text-align:center;margin:6px 0 0;line-height:1.6;}
+
+@media (max-width:900px){
+  .face-row{grid-template-columns:44px 1fr 40px;grid-auto-rows:auto;}
+  .face-row .face-field{grid-column:2 / span 1;}
+  .face-row .row-remove{grid-column:3;justify-self:end;}
+  .face-row .face-id{grid-row:1 / span 3;}
+}
+@media (max-width:760px){
+  .table-scroll{overflow:visible;border:none;border-radius:0;}
+  .face-table{min-width:0;display:block;}
+  .face-table caption{display:block;background:transparent;padding:0 0 8px;}
+  .face-table thead{display:none;}
+  .face-table tbody{display:block;}
+  .face-table tr.face-row-data{display:block;border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin-bottom:9px;background:#fff;box-shadow:0 2px 8px rgba(20,32,46,.04);}
+  .face-table tr.face-row-data:last-child{margin-bottom:0;}
+  .face-table td{display:block;border:none;padding:4px 0;}
+  .face-table td + td{border-top:1px dashed var(--line-soft);margin-top:3px;padding-top:6px;}
+  .face-table td::before{content:attr(data-label);display:block;font-size:10px;font-weight:800;color:#72839a;letter-spacing:.02em;margin-bottom:2px;}
+  .face-table td[data-label="면"]::before{display:none;}
+  .face-table .face-key .fid{width:24px;height:24px;font-size:12px;}
+  .page{padding:14px 12px calc(32px + env(safe-area-inset-bottom));}
+  .section-card{padding:14px 14px 16px;}
+  .section-note{margin-left:0;}
+  .doc-title{font-size:20px;}
+  .review-item{grid-template-columns:1fr;}
+  .face-table{font-size:12px;}
+  .tb-sub{margin-left:0;width:100%;}
+  .count-card{gap:8px;}
+  .summary-bar{overflow-x:auto;overflow-y:hidden;}
+  .chips{flex-wrap:nowrap;}
+  .chip{white-space:nowrap;}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="doc-head">
+    <div>
+      <h1 class="doc-title">대지안의 공지 1차 검산기 <span class="ver">spec v0.1 · 프로토타입</span></h1>
+      <p class="doc-sub">서울특별시 기준 · 면별 건축선·인접대지경계선 최소 이격거리 · 단일 HTML/JS</p>
+    </div>
+    <div class="doc-meta">기준 확인일 2026-12-17<br>fixtures_v0.1.json 픽스처·상수 내장</div>
+  </div>
+
+  <header class="sticky-header">
+    <div id="topBanner" class="top-banner" role="note">
+      <span class="tb-icon" aria-hidden="true">!</span>
+      <span>서울특별시 기준 · 1차 참고 검산 · 확정 아님</span>
+      <span class="tb-sub">법령 최종 판단이 아닌 1차 검산·예외 알림 도구입니다.</span>
+    </div>
+    <div class="summary-bar">
+      <span class="summary-label">현재 입력 요약</span>
+      <div id="summaryChips" class="chips"></div>
+    </div>
+  </header>
+
+  <!-- ================= 구간 1 : 입력 · 검증 ================= -->
+  <section id="sectionInput" class="card section-card">
+    <div class="section-head">
+      <span class="step-no">구간 1</span>
+      <h2>입력 · 검증</h2>
+      <span class="section-note">입력이 바뀌면 즉시 재계산 · 오류 시 결과 갱신 차단</span>
+    </div>
+
+    <div class="preset-bar">
+      <div class="preset-row">
+        <label class="preset-label" for="presetSelect">픽스처 프리셋 (13건 / 23변형)</label>
+        <select id="presetSelect" class="preset-select" aria-label="픽스처 프리셋 선택"></select>
+      </div>
+      <div class="preset-row"><div id="presetButtons" class="preset-buttons"></div></div>
+      <div id="variantRow" class="variant-row" hidden></div>
+    </div>
+
+    <fieldset class="sub-block">
+      <legend>기본 조건</legend>
+      <div class="field-grid">
+        <div class="field">
+          <label for="region">지역 (기준 조례)</label>
+          <select id="region">
+            <option value="서울특별시">서울특별시</option>
+            <option value="타 지자체">타 지자체 (서울 외)</option>
+          </select>
+          <span class="hint">서울 외 지역은 숫자를 만들지 않고 ‘미확정’으로 종료합니다.</span>
+        </div>
+        <div class="field">
+          <label for="zone">용도지역</label>
+          <select id="zone">
+            <option value="일반주거">일반주거지역</option>
+            <option value="전용주거">전용주거지역</option>
+            <option value="준주거">준주거지역</option>
+            <option value="상업지역">상업지역</option>
+            <option value="준공업지역">준공업지역</option>
+            <option value="기타">기타 지역</option>
+            <option value="모름">모름(null)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="useType">건축물 용도 (당해 용도)</label>
+          <select id="useType">
+            <optgroup label="공동주택">
+              <option value="APT">공동주택(아파트)</option>
+              <option value="URBAN">공동주택(도시형생활주택)</option>
+              <option value="YEONLIP">공동주택(연립주택)</option>
+              <option value="DASEDAE">공동주택(다세대주택)</option>
+            </optgroup>
+            <optgroup label="공장·창고">
+              <option value="FACTORY">공장</option>
+              <option value="WAREHOUSE">창고시설</option>
+            </optgroup>
+            <optgroup label="판매·숙박·의료·운동">
+              <option value="SALES">판매시설</option>
+              <option value="LODGING">숙박시설(일반숙박 제외)</option>
+              <option value="MEDICAL">의료시설</option>
+              <option value="SPORTS">운동시설</option>
+            </optgroup>
+            <optgroup label="문화·집회·종교·장례">
+              <option value="CULTURE">문화 및 집회시설(전시장·동식물원 제외)</option>
+              <option value="RELIGION">종교시설</option>
+              <option value="FUNERAL">장례식장</option>
+            </optgroup>
+            <optgroup label="운수·자동차·위험물">
+              <option value="TRANSPORT">운수시설</option>
+              <option value="AUTO">자동차관련시설</option>
+              <option value="HAZMAT">위험물 저장·처리시설</option>
+            </optgroup>
+            <optgroup label="주거·기타">
+              <option value="DETACHED">단독주택(다가구·다중 포함)</option>
+              <option value="NEIGHBOR">근린생활시설</option>
+              <option value="OFFICE">업무시설</option>
+            </optgroup>
+            <optgroup label="복합">
+              <option value="MIXED">복합용도(1층 근생+상층 주택 등)</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="field">
+          <label for="areaSqm">당해 용도 바닥면적 합계</label>
+          <div class="area-wrap">
+            <input id="areaSqm" type="text" inputmode="decimal" placeholder="예: 500.0" aria-label="당해 용도 바닥면적 합계(㎡)">
+            <span class="unit">㎡</span>
+            <span id="areaError" class="inline-error" hidden></span>
+          </div>
+          <span class="hint" id="areaHint">소수점 포함 정확 비교(499.9 / 500.0 / 500.1). 공동주택은 면적 축이 없습니다.</span>
+        </div>
+        <div class="field">
+          <span class="field-label">상업지역 스프링클러 등 자동식 소화설비</span>
+          <div class="segmented" id="sprinklerGroup" role="radiogroup" aria-label="자동식 소화설비 설치 여부">
+            <label><input type="radio" name="sprinkler" value="미설치" checked> 미설치</label>
+            <label><input type="radio" name="sprinkler" value="설치"> 설치</label>
+            <label><input type="radio" name="sprinkler" value="모름"> 모름(null)</label>
+          </div>
+          <span class="hint">상업지역 공동주택 인접면의 제2호 라목 단서 판정에만 사용합니다.</span>
+        </div>
+        <div class="field">
+          <span class="field-label">지구단위계획·건축한계선</span>
+          <div class="segmented" id="districtGroup" role="radiogroup" aria-label="지구단위계획·건축한계선 지정 여부">
+            <label><input type="radio" name="districtPlan" value="없음" checked> 없음</label>
+            <label><input type="radio" name="districtPlan" value="있음"> 있음</label>
+            <label><input type="radio" name="districtPlan" value="모름"> 모름(null)</label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">측정 기준점 확인 필요</span>
+          <label class="check-label"><input type="checkbox" id="measureInquiry"> 처마·발코니 돌출, 외벽 마감면/중심선 기준을 묻는 경우</label>
+          <span class="hint">체크하면 거리 숫자를 확정하지 않고 ‘측정 기준점 별도 검토’로 둡니다.</span>
+        </div>
+      </div>
+
+      <div id="urbanRow" class="conditional" hidden>
+        <div class="field">
+          <span class="field-label">도시형생활주택 아파트형 여부</span>
+          <div class="segmented" id="urbanApGroup" role="radiogroup" aria-label="도시형생활주택 아파트형 여부">
+            <label><input type="radio" name="urbanAp" value="예"> 아파트형</label>
+            <label><input type="radio" name="urbanAp" value="아니오"> 아파트형 아님</label>
+            <label><input type="radio" name="urbanAp" value="모름"> 모름(null)</label>
+          </div>
+          <span class="hint">현행 [별표 4]는 ‘도시형생활주택(아파트형) 2m’만 규정합니다 — 세대수 입력 축은 두지 않습니다.</span>
+        </div>
+      </div>
+
+      <div id="medicalRow" class="conditional" hidden>
+        <div class="field-grid">
+          <div class="field">
+            <span class="field-label">용도변경 여부</span>
+            <label class="check-label"><input type="checkbox" id="medicalChange"> 의료시설로의 용도변경</label>
+          </div>
+          <div class="field">
+            <span class="field-label">건축 시기 (2007. 5. 29. 기준)</span>
+            <div class="segmented" id="medicalBuiltGroup" role="radiogroup" aria-label="의료시설 건축 시기">
+              <label><input type="radio" name="medicalBuilt" value="이전"> 이전</label>
+              <label><input type="radio" name="medicalBuilt" value="이후"> 이후</label>
+              <label><input type="radio" name="medicalBuilt" value="모름"> 모름(null)</label>
+            </div>
+            <span class="hint">[별표 4] 제1호 나목 주 — 이전 건축물의 용도변경은 지방건축위원회 심의로 적용하지 않을 수 있습니다.</span>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="sub-block">
+      <legend>면 구성 <span class="hint">면마다 경계 유형을 개별 지정</span></legend>
+      <div id="faceList" class="face-list"></div>
+      <button type="button" id="addFaceBtn" class="btn ghost add-row-btn">+ 면 추가</button>
+    </fieldset>
+  </section>
+
+  <!-- ================= 결과 ================= -->
+  <div id="resultArea">
+    <div id="inputErrorBanner" class="input-error-banner" role="alert" hidden></div>
+
+    <section id="sectionResult" class="card section-card">
+      <div class="section-head">
+        <span class="step-no">구간 2</span>
+        <h2>계산 결과 (면별 표)</h2>
+        <span class="section-note">숫자 확정 케이스와 상태만 고정된 케이스를 구분 표기</span>
+      </div>
+
+      <div class="result-top">
+        <div class="result-top-left">
+          <span id="caseStatus" class="status-badge" role="status"></span>
+          <span class="badge-caption">케이스 종합 상태 (면별 상태 중 가장 보수적인 값)<br>정상 출력 &lt; 별도 검토 &lt; 미확정</span>
+        </div>
+        <div class="count-card">
+          <div class="count-item ok"><b id="countOk">0</b><span>정상 출력</span></div>
+          <div class="count-sep"></div>
+          <div class="count-item rev"><b id="countReview">0</b><span>별도 검토</span></div>
+          <div class="count-sep"></div>
+          <div class="count-item unk"><b id="countUnknown">0</b><span>미확정</span></div>
+          <div class="count-note" id="resultNote"></div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table id="faceTable" class="face-table">
+          <caption id="faceTableCaption">면별 최소 이격거리</caption>
+          <thead>
+            <tr>
+              <th scope="col">면</th>
+              <th scope="col">경계 유형</th>
+              <th scope="col">건축법 최소 이격거리</th>
+              <th scope="col">근거 조문 (표기)</th>
+              <th scope="col">상태</th>
+            </tr>
+          </thead>
+          <tbody id="faceTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="caseNotes" class="case-notes" hidden></div>
+
+      <div id="civilCard" class="civil-card">
+        <div class="civil-head">
+          <h3>민법 제242조 참고</h3>
+          <span class="civil-tag">합산 금지</span>
+        </div>
+        <p class="civil-desc">경계로부터 0.5m 이상 — 건축법·조례 이격거리와 <b>별개 열</b>입니다. 어떤 거리에도 더하지 않습니다.</p>
+        <table id="civilTable" class="civil-table">
+          <thead><tr><th scope="col">면</th><th scope="col">참고 거리</th><th scope="col">근거·성격</th></tr></thead>
+          <tbody id="civilTableBody"></tbody>
+        </table>
+        <p id="civilEmpty" class="civil-empty">인접대지경계선 면이 없어 민법 참고 행이 없습니다.</p>
+        <p class="civil-note" id="civilNote"></p>
+      </div>
+
+      <div id="probeCard" class="probe-card" hidden>
+        <div class="probe-head">
+          <h3>규모 경계 3점 자동 확인</h3>
+          <span class="sub">현재 용도의 면적 기준값 −0.1 / 기준값 / +0.1을 같은 입력으로 재계산합니다.</span>
+        </div>
+        <table class="probe-table">
+          <thead id="probeHead"></thead>
+          <tbody id="probeBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sectionReview" class="card section-card">
+      <div class="section-head">
+        <span class="step-no">구간 3</span>
+        <h2>예외 신호 · 별도 검토</h2>
+      </div>
+      <ul id="separateReviewList" class="review-list"></ul>
+      <footer id="provenanceFooter" class="provenance-footer" aria-label="기준 출처"></footer>
+    </section>
+  </div>
+
+  <p class="page-foot">대지안의 공지 1차 검산 v0.1 단일 HTML/JS 프로토타입 · 화면은 evaluateSetback() 반환값만 렌더링합니다.<br>법령 최종 판단은 원문 확인과 담당 기관 검토가 필요합니다.</p>
+</main>
+
+<script>
+'use strict';
+
+/* =====================================================================
+ * 상수 블록 — work/setback-check/fixtures_v0.1.json 과 동일한 규칙표
+ * 서울특별시 건축 조례 제30조 [별표 4] <개정 2025. 5. 19.> (조례 제10170호)
+ * 건축법 시행령 제80조의2 [별표 2] <개정 2021. 11. 2.>
+ * ===================================================================== */
+const SPEC_VERSION = "0.1";
+const REGION_SEOUL = "서울특별시";
+const ST_OK = "정상 출력", ST_REVIEW = "별도 검토", ST_UNKNOWN = "미확정";
+const RANK = {[ST_OK]: 0, [ST_REVIEW]: 1, [ST_UNKNOWN]: 2};
+const CIVIL_DISTANCE = "0.5";
+
+const BOUNDARIES = {
+  "건축선": "건축선",
+  "인접대지경계선": "인접대지경계선",
+  "병존": "건축선+인접대지경계선 병존",
+  "건축불허공지": "건축불허공지 반대편 경계",
+  "모름": "모름(null)"
+};
+const ZONES = {
+  "전용주거": "전용주거지역", "일반주거": "일반주거지역", "준주거": "준주거지역",
+  "상업지역": "상업지역", "준공업지역": "준공업지역", "기타": "기타 지역", "모름": "모름(null)"
+};
+const USES = {
+  "APT": {label: "공동주택(아파트)", family: "공동주택", sub: "아파트", byl1: "별표 1 제2호", bigo2Excluded: true, group: "공동주택"},
+  "URBAN": {label: "공동주택(도시형생활주택)", family: "공동주택", sub: "도시형", byl1: "별표 1 제2호", bigo2Excluded: true, group: "공동주택"},
+  "YEONLIP": {label: "공동주택(연립주택)", family: "공동주택", sub: "연립", byl1: "별표 1 제2호", bigo2Excluded: true, group: "공동주택"},
+  "DASEDAE": {label: "공동주택(다세대주택)", family: "공동주택", sub: "다세대", byl1: "별표 1 제2호", bigo2Excluded: true, group: "공동주택"},
+  "FACTORY": {label: "공장", family: "공장", n2: "factory", byl1: "별표 1 제17호", bigo2Excluded: true, group: "공장·창고"},
+  "WAREHOUSE": {label: "창고시설", family: "창고", byl1: "별표 1 제18호", bigo2Excluded: true, group: "공장·창고"},
+  "SALES": {label: "판매시설", family: "판매숙박문화", byl1: "별표 1 제7호", group: "판매·숙박·의료·운동"},
+  "LODGING": {label: "숙박시설(일반숙박 제외)", family: "판매숙박문화", byl1: "별표 1 제11호", group: "판매·숙박·의료·운동"},
+  "MEDICAL": {label: "의료시설", family: "의료", byl1: "별표 1 제9호", group: "판매·숙박·의료·운동"},
+  "SPORTS": {label: "운동시설", family: "운동", byl1: "별표 1 제10호", group: "판매·숙박·의료·운동"},
+  "CULTURE": {label: "문화 및 집회시설(전시장·동식물원 제외)", family: "판매숙박문화", byl1: "별표 1 제5호", group: "문화·집회·종교·장례"},
+  "RELIGION": {label: "종교시설", family: "판매숙박문화", byl1: "별표 1 제6호", group: "문화·집회·종교·장례"},
+  "FUNERAL": {label: "장례식장", family: "판매숙박문화", byl1: "별표 1 제25호", group: "문화·집회·종교·장례"},
+  "TRANSPORT": {label: "운수시설", family: "운수자동차위험물", n2: "transport", byl1: "별표 1 제14호", group: "운수·자동차·위험물"},
+  "AUTO": {label: "자동차관련시설", family: "운수자동차위험물", n2: "auto", byl1: "별표 1 제20호", group: "운수·자동차·위험물"},
+  "HAZMAT": {label: "위험물 저장·처리시설", family: "운수자동차위험물", n2: "hazmat", byl1: "별표 1 제19호", bigo2Excluded: true, group: "운수·자동차·위험물"},
+  "DETACHED": {label: "단독주택(다가구·다중 포함)", family: "단독주택", byl1: "별표 1 제1호", bigo2Excluded: true, group: "주거·기타"},
+  "NEIGHBOR": {label: "근린생활시설", family: "기타", byl1: "별표 1 제3·4호", group: "주거·기타"},
+  "OFFICE": {label: "업무시설", family: "기타", byl1: "별표 1 제14호", group: "주거·기타"},
+  "MIXED": {label: "복합용도(1층 근생+상층 주택 등)", family: "복합", byl1: "복수 용도", bigo2Excluded: true, group: "복합"}
+};
+const ARTICLES = {
+  "B1_GA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 가목", short: "조례 [별표 4] 제1호 가목"},
+  "B1_NA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 나목", short: "조례 [별표 4] 제1호 나목"},
+  "B1_NA_JU": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 나목 주", short: "조례 [별표 4] 제1호 나목 주"},
+  "B1_DA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 다목", short: "조례 [별표 4] 제1호 다목"},
+  "B1_RA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 라목", short: "조례 [별표 4] 제1호 라목"},
+  "B1_MA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 마목", short: "조례 [별표 4] 제1호 마목"},
+  "B1_NONE": {full: "서울특별시 건축 조례 제30조 [별표 4] 제1호 — 해당 용도 행 없음", short: "조례 [별표 4] 제1호 — 행 없음"},
+  "B2_GA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제2호 가목", short: "조례 [별표 4] 제2호 가목"},
+  "B2_NA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제2호 나목", short: "조례 [별표 4] 제2호 나목"},
+  "B2_DA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제2호 다목", short: "조례 [별표 4] 제2호 다목"},
+  "B2_RA": {full: "서울특별시 건축 조례 제30조 [별표 4] 제2호 라목", short: "조례 [별표 4] 제2호 라목"},
+  "B2_RA_EXCL": {full: "서울특별시 건축 조례 제30조 [별표 4] 제2호 라목 단서", short: "조례 [별표 4] 제2호 라목 단서"},
+  "B2_NONE": {full: "서울특별시 건축 조례 제30조 [별표 4] 제2호 — 해당 용도 행 없음", short: "조례 [별표 4] 제2호 — 행 없음"},
+  "DEC_B2_BIGO2": {full: "건축법 시행령 제80조의2 [별표 2] 비고 2)", short: "시행령 [별표 2] 비고 2)"},
+  "CIVIL_242": {full: "민법 제242조(경계선부근의 건축)", short: "민법 제242조"}
+};
+const PROVENANCE = {
+  SEOUL_BYL4: {name: "서울특별시 건축 조례 제30조 및 [별표 4] 대지안의 공지기준", ordinance_no: "서울특별시조례 제10170호", amended: "2025-05-19", effective: "2026-11-12"},
+  GEB_DEC_BYL2: {name: "건축법 시행령 제80조의2 및 [별표 2] 대지의 공지 기준", decree_no: "대통령령 제36817호", amended: "2021-11-02", effective: "2026-11-12"},
+  CIVIL_242: {name: "민법 제242조(경계선부근의 건축)", law_no: "법률 제21454호", effective: "2026-03-17"}
+};
+
+/* =====================================================================
+ * 정확 산술 — 문자열 십진수 → BigInt 유리수 (float 경유 금지)
+ * ===================================================================== */
+function parseDecimal(value) {
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim().replace(/,/g, "");
+  if (s === "") return null;
+  const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(s);
+  if (!m) throw new Error("면적은 십진수로 입력해야 합니다");
+  const sign = m[1] === "-" ? -1n : 1n;
+  const frac = m[3] || "";
+  const n = sign * BigInt(m[2] + frac);
+  const d = 10n ** BigInt(frac.length);
+  if (sign < 0n && n !== 0n) throw new Error("면적은 0 이상이어야 합니다");
+  return {n: n, d: d};
+}
+function cmpToInt(frac, k) {
+  const r = frac.n - BigInt(k) * frac.d;
+  return r < 0n ? -1 : (r > 0n ? 1 : 0);
+}
+
+/* =====================================================================
+ * 규칙표 — engine.py rule_building_line / rule_neighbor 1:1 이식
+ * ===================================================================== */
+function ruleBuildingLine(use, zone, area, urbanAp) {
+  const fam = use.family, sub = use.sub;
+  if (fam === "공동주택") {
+    if (sub === "아파트") return {distance: "3.0", status: ST_OK, code: "B1_MA", reason: null};
+    if (sub === "연립") return {distance: "2.0", status: ST_OK, code: "B1_MA", reason: null};
+    if (sub === "다세대") return {distance: "1.0", status: ST_OK, code: "B1_MA", reason: null};
+    if (sub === "도시형") {
+      if (urbanAp === true) return {distance: "2.0", status: ST_OK, code: "B1_MA", reason: "도시형생활주택(아파트형) 2m 단서 적용"};
+      if (urbanAp === false) return {distance: null, status: ST_REVIEW, code: "B1_NONE", reason: "도시형생활주택(아파트형 아님) — [별표 4] 제1호는 ‘도시형생활주택(아파트형)’만 규정(원문 대조 완료), 별도 검토"};
+      return {distance: null, status: ST_UNKNOWN, code: "B1_NONE", reason: "도시형생활주택 아파트형 여부 모름(null) — 2m 단서 적용 여부 확인 필요"};
+    }
+  }
+  if (fam === "공장" || fam === "창고") {
+    if (zone === "모름") return {distance: null, status: ST_UNKNOWN, code: "B1_GA", reason: "용도지역 모름(null) — 준공업지역 여부에 따라 1.5m/3m가 갈립니다"};
+    if (area === null) return {distance: null, status: ST_UNKNOWN, code: "B1_GA", reason: "당해 용도 바닥면적 미입력 — 500㎡ 이상 여부 확인 필요"};
+    if (cmpToInt(area, 500) >= 0) {
+      return zone === "준공업지역"
+        ? {distance: "1.5", status: ST_OK, code: "B1_GA", reason: "준공업지역 500㎡ 이상"}
+        : {distance: "3.0", status: ST_OK, code: "B1_GA", reason: "준공업지역 외 500㎡ 이상"};
+    }
+    return {distance: null, status: ST_REVIEW, code: "B1_NONE", reason: "500㎡ 미만 — [별표 4] 제1호 가목(500㎡ 이상) 대상 아님, 조례 미규정(원문 대조 완료) → 별도 검토"};
+  }
+  if (fam === "판매숙박문화" || fam === "의료" || fam === "운동") {
+    if (area === null) return {distance: null, status: ST_UNKNOWN, code: "B1_NA", reason: "당해 용도 바닥면적 미입력 — 1,000㎡ 이상 여부 확인 필요"};
+    const big = cmpToInt(area, 1000) >= 0;
+    const reason = fam === "의료" ? "의료시설 — 1,000㎡ 이상 3m / 미만 1m" : (fam === "운동" ? "운동시설 — 1,000㎡ 이상 3m / 미만 1m" : null);
+    return {distance: big ? "3.0" : "1.0", status: ST_OK, code: "B1_NA", reason: reason};
+  }
+  if (fam === "운수자동차위험물") {
+    if (zone === "모름") return {distance: null, status: ST_UNKNOWN, code: "B1_RA", reason: "용도지역 모름(null) — 준공업지역 여부에 따라 1m/1.5m가 갈립니다"};
+    if (area === null) return {distance: null, status: ST_UNKNOWN, code: "B1_RA", reason: "당해 용도 바닥면적 미입력 — 500㎡ 이상 여부 확인 필요"};
+    if (cmpToInt(area, 500) >= 0) {
+      return zone === "준공업지역"
+        ? {distance: "1.0", status: ST_OK, code: "B1_RA", reason: "준공업지역 500㎡ 이상"}
+        : {distance: "1.5", status: ST_OK, code: "B1_RA", reason: "준공업지역 외 500㎡ 이상"};
+    }
+    return {distance: null, status: ST_REVIEW, code: "B1_NONE", reason: "500㎡ 미만 — [별표 4] 제1호 라목(500㎡ 이상) 대상 아님, 조례 미규정(원문 대조 완료) → 별도 검토"};
+  }
+  if (fam === "복합") {
+    return {distance: null, status: ST_REVIEW, code: "B1_NONE", reason: "복합용도 — 단일 용도 기준을 강제 적용하지 않고 별도 검토(원문 확인 전)"};
+  }
+  return {distance: null, status: ST_REVIEW, code: "B1_NONE", reason: "[별표 4] 제1호에 해당 용도 행 없음(원문 대조 완료) — 별도 검토"};
+}
+
+function ruleNeighbor(use, zone, area, urbanAp, sprinkler) {
+  const fam = use.family, sub = use.sub;
+  if (fam === "공동주택") {
+    if (zone === "상업지역") {
+      if (sprinkler === "설치") return {distance: null, status: ST_REVIEW, code: "B2_RA_EXCL", reason: "상업지역 + 스프링클러 등 자동식 소화설비 설치 — 제2호 라목 단서로 인접대지경계선 기준 적용 제외, 별도 검토"};
+      if (sprinkler === "모름") return {distance: null, status: ST_UNKNOWN, code: "B2_RA", reason: "상업지역 + 자동식 소화설비 설치 여부 모름(null) — 단서 적용 여부 확인 필요"};
+    } else if (sprinkler === "설치" && zone === "모름") {
+      return {distance: null, status: ST_UNKNOWN, code: "B2_RA", reason: "용도지역 모름(null) — 상업지역이면 단서로 기준 제외될 수 있음"};
+    }
+    if (sub === "아파트") return {distance: "3.0", status: ST_OK, code: "B2_RA", reason: null};
+    if (sub === "연립") return {distance: "1.5", status: ST_OK, code: "B2_RA", reason: null};
+    if (sub === "다세대") return {distance: "1.0", status: ST_OK, code: "B2_RA", reason: null};
+    if (sub === "도시형") {
+      if (urbanAp === true) return {distance: "2.0", status: ST_OK, code: "B2_RA", reason: "도시형생활주택(아파트형) 2m 단서 적용"};
+      if (urbanAp === false) return {distance: null, status: ST_REVIEW, code: "B2_NONE", reason: "도시형생활주택(아파트형 아님) — [별표 4] 제2호 라목은 ‘도시형생활주택(아파트형)’만 규정(원문 대조 완료), 별도 검토"};
+      return {distance: null, status: ST_UNKNOWN, code: "B2_RA", reason: "도시형생활주택 아파트형 여부 모름(null) — 2m 단서 적용 여부 확인 필요"};
+    }
+  }
+  if (zone === "전용주거") {
+    return {distance: "1.0", status: ST_OK, code: "B2_GA", reason: "전용주거지역 건축물(공동주택 제외) 1m"};
+  }
+  if ((fam === "공장" || fam === "운수자동차위험물") && ["factory", "auto", "hazmat"].includes(use.n2)) {
+    if (zone === "모름") return {distance: null, status: ST_UNKNOWN, code: "B2_NA", reason: "용도지역 모름(null) — 준공업지역 여부에 따라 1m/1.5m가 갈립니다"};
+    if (area === null) return {distance: null, status: ST_UNKNOWN, code: "B2_NA", reason: "당해 용도 바닥면적 미입력 — 500㎡ 이상 여부 확인 필요"};
+    if (cmpToInt(area, 500) >= 0) {
+      return zone === "준공업지역"
+        ? {distance: "1.0", status: ST_OK, code: "B2_NA", reason: "준공업지역 500㎡ 이상"}
+        : {distance: "1.5", status: ST_OK, code: "B2_NA", reason: "준공업지역 외 500㎡ 이상"};
+    }
+    return {distance: null, status: ST_REVIEW, code: "B2_NONE", reason: "500㎡ 미만 — [별표 4] 제2호 나목(500㎡ 이상) 대상 아님, 조례 미규정(원문 대조 완료) → 별도 검토"};
+  }
+  if (fam === "판매숙박문화") {
+    if (zone === "상업지역") return {distance: null, status: ST_REVIEW, code: "B2_NONE", reason: "상업지역 — [별표 4] 제2호 다목은 ‘상업지역이 아닌 지역’만 규정(원문 대조 완료), 별도 검토"};
+    if (area === null) return {distance: null, status: ST_UNKNOWN, code: "B2_DA", reason: "당해 용도 바닥면적 미입력 — 1,000㎡ 이상 여부 확인 필요"};
+    return cmpToInt(area, 1000) >= 0
+      ? {distance: "1.5", status: ST_OK, code: "B2_DA", reason: null}
+      : {distance: "1.0", status: ST_OK, code: "B2_DA", reason: null};
+  }
+  if (fam === "창고") {
+    if (zone === "모름") return {distance: null, status: ST_UNKNOWN, code: "B2_NONE", reason: "용도지역 모름(null) — 전용주거지역이면 제2호 가목 1m가 적용됩니다"};
+    return {distance: null, status: ST_REVIEW, code: "B2_NONE", reason: "창고시설 — [별표 4] 제2호에 창고 행이 없음(원문 대조 완료), 별도 검토"};
+  }
+  if (fam === "의료" || fam === "운동") {
+    if (zone === "모름") return {distance: null, status: ST_UNKNOWN, code: "B2_NONE", reason: "용도지역 모름(null) — 전용주거지역이면 제2호 가목 1m가 적용됩니다"};
+    return {distance: null, status: ST_REVIEW, code: "B2_NONE", reason: use.label + " — [별표 4] 제2호에 해당 용도 행이 없음(원문 대조 완료), 별도 검토"};
+  }
+  if (zone === "모름") return {distance: null, status: ST_UNKNOWN, code: "B2_NONE", reason: "용도지역 모름(null) — 전용주거지역이면 제2호 가목 1m가 적용됩니다"};
+  return {distance: null, status: ST_REVIEW, code: "B2_NONE", reason: "[별표 4] 제2호에 해당 용도 행 없음(원문 대조 완료) — 별도 검토"};
+}
+
+/* =====================================================================
+ * evaluateSetback — 순수 함수 (engine.py evaluate_setback 1:1 이식)
+ * ===================================================================== */
+function worstStatus(list) {
+  let w = ST_OK;
+  for (const s of list) if (RANK[s] > RANK[w]) w = s;
+  return w;
+}
+function normFlag(value, allowed, dflt) {
+  return allowed.includes(value) ? value : dflt;
+}
+function makeMeasure(basis, distance, status, code, reason, note, reference) {
+  return {
+    basis: basis, distance_m: distance, status: status, article_code: code,
+    article: (ARTICLES[code] || {full: code}).full,
+    reason: reason || null, note: note || null,
+    reference_distance_m: reference === undefined ? null : reference
+  };
+}
+
+function evaluateSetback(inp) {
+  inp = inp || {};
+  const region = inp.region || REGION_SEOUL;
+  const zone = normFlag(inp.zone, Object.keys(ZONES), "모름");
+  const useKey = inp.use_type;
+  if (!USES[useKey]) throw new Error("알 수 없는 건축물 용도");
+  const use = USES[useKey];
+  const area = parseDecimal(inp.area_sqm);
+  const urbanAp = (inp.urban_apartment === true || inp.urban_apartment === false) ? inp.urban_apartment : null;
+  const sprinkler = normFlag(inp.sprinkler, ["설치", "미설치", "모름"], "모름");
+  const medicalChange = !!inp.medical_change;
+  const medicalBuilt = normFlag(inp.medical_built, ["이전", "이후", "모름"], "모름");
+  const districtPlan = normFlag(inp.district_plan, ["있음", "없음", "모름"], "없음");
+  const measurementInquiry = !!inp.measurement_inquiry;
+
+  const facesIn = inp.faces || [];
+  const regionBlock = region !== REGION_SEOUL;
+  const roadFaces = facesIn.filter(f => f.boundary === "건축선" || f.boundary === "병존");
+  const widthOf = f => normFlag(f.road_20m, ["해당", "비해당", "모름"], "비해당");
+  const known = roadFaces.filter(f => widthOf(f) !== "모름");
+  const has20 = known.some(f => widthOf(f) === "해당");
+  const unknownWidth = roadFaces.some(f => widthOf(f) === "모름");
+  const bigo2Geometry = roadFaces.length >= 2 && has20 && !unknownWidth;
+  const bigo2Excluded = !!use.bigo2Excluded;
+
+  const notes = [];
+  if (roadFaces.length >= 3) {
+    notes.push("도로 3면 이상 접면: 서울특별시 건축 조례 [별표 4]에는 3면 이상 도로 접면 완화 단서가 없습니다(원문 대조 완료).");
+  }
+
+  const facesOut = [];
+  const civilRows = [];
+
+  facesIn.forEach((face, idx) => {
+    const faceId = face.face_id || String.fromCharCode(65 + idx);
+    const label = face.label || "";
+    let boundary = face.boundary || "모름";
+    if (!BOUNDARIES[boundary]) boundary = "모름";
+    const setback = normFlag(face.setback, ["해당", "비해당", "모름"], "비해당");
+    const road20 = widthOf(face);
+    const measures = [], reasons = [], faceNotes = [];
+    let status = null;
+
+    if (regionBlock) {
+      reasons.push("서울특별시 기준이 아님 — 해당 지자체 건축조례 확인 필요(숫자 미확정)");
+      status = ST_UNKNOWN;
+    } else if (boundary === "모름") {
+      reasons.push("경계 조건 모름(null) — 면의 경계 유형 확인 필요(숫자 미확정)");
+      status = ST_UNKNOWN;
+    } else if ((boundary === "건축선" || boundary === "병존") && setback === "모름") {
+      reasons.push("도로 접면 건축선 후퇴 여부 모름(null) — 건축선 위치 확인 필요(숫자 미확정)");
+      status = ST_UNKNOWN;
+    }
+
+    if (status === null) {
+      if (boundary === "건축선" || boundary === "병존") {
+        if (measurementInquiry) {
+          measures.push(makeMeasure("건축선", null, ST_REVIEW, "B1_MA",
+            "측정 기준점(외벽면/중심선·처마·발코니·지하층) 명시 조문 없음 — 측정 기준점 별도 검토",
+            null, ruleBuildingLine(use, zone, area, urbanAp).distance));
+        } else if (boundary === "건축선" && road20 === "모름") {
+          measures.push(makeMeasure("건축선", null, ST_UNKNOWN, "DEC_B2_BIGO2",
+            "도로 폭(20m 이상 여부) 모름(null) — [별표 2] 비고 2) 적용 여부 확인 필요"));
+        } else if (bigo2Geometry && road20 === "해당") {
+          if (bigo2Excluded) {
+            const r = ruleBuildingLine(use, zone, area, urbanAp);
+            measures.push(makeMeasure("건축선", r.distance, r.status, r.code, r.reason,
+              "[별표 2] 비고 2) 적용 대상 아님(" + use.byl1 + ") — 조례 기준 유지"));
+          } else {
+            measures.push(makeMeasure("건축선", null, ST_REVIEW, "DEC_B2_BIGO2",
+              "너비 20m 이상 도로를 포함해 2개 이상 도로에 접함 — 비고 2)로 건축선 거리 미적용(인접대지경계선에는 번지지 않음)"));
+          }
+        } else {
+          const r = ruleBuildingLine(use, zone, area, urbanAp);
+          let d = r.distance, st = r.status, code = r.code, reason = r.reason, medNote = null;
+          if (use.family === "의료" && medicalChange) {
+            if (medicalBuilt === "이전") {
+              const ref = area === null ? null : (cmpToInt(area, 1000) >= 0 ? "3.0m" : "1.0m");
+              d = null; st = ST_REVIEW; code = "B1_NA_JU";
+              reason = "2007. 5. 29. 이전 건축물의 의료시설 용도변경 — 지방건축위원회 심의로 적용하지 않을 수 있음(별표 4 제1호 나목 주)"
+                + (ref ? " · 산식상 기준 " + ref : "");
+            } else if (medicalBuilt === "모름") {
+              d = null; st = ST_UNKNOWN; code = "B1_NA_JU";
+              reason = "건축 시기 모름(null) — 2007. 5. 29. 이전 여부 확인 필요";
+            } else {
+              medNote = "2007. 5. 29. 이후 건축물 — 별표 4 제1호 나목 주(심의 예외) 대상 아님";
+            }
+          }
+          if (boundary === "건축선" && setback === "해당") {
+            medNote = (medNote ? medNote + " · " : "") + "건축선 후퇴(4m 미만 도로 등) 해당 — 후퇴한 건축선 기준";
+          }
+          measures.push(makeMeasure("건축선", d, st, code, reason, medNote));
+        }
+        if (boundary === "건축선" && unknownWidth) {
+          faceNotes.push("도로 폭이 모름인 면이 있어 [별표 2] 비고 2) 적용 여부가 달라질 수 있습니다.");
+        }
+      }
+
+      if (boundary === "인접대지경계선" || boundary === "병존" || boundary === "건축불허공지") {
+        const basis = boundary === "건축불허공지" ? "인접대지경계선(건축불허공지 반대편)" : "인접대지경계선";
+        if (measurementInquiry) {
+          measures.push(makeMeasure(basis, null, ST_REVIEW, "B2_RA",
+            "측정 기준점 명시 조문 없음 — 측정 기준점 별도 검토",
+            null, ruleNeighbor(use, zone, area, urbanAp, sprinkler).distance));
+        } else {
+          const r = ruleNeighbor(use, zone, area, urbanAp, sprinkler);
+          measures.push(makeMeasure(basis, r.distance, r.status, r.code, r.reason));
+        }
+        if (boundary === "건축불허공지") {
+          faceNotes.push("시행령 제80조의2: 공원·철도·하천 등 건축불허공지가 있는 경우 ‘그 반대편 경계선’을 인접대지경계선으로 봅니다.");
+          faceNotes.push("민법 제242조의 ‘경계’에 도로·공원 등 공공용지 경계가 포함되는지 조문상 명확하지 않음 — 민법 참고 행은 별도 검토.");
+        } else {
+          civilRows.push({
+            face_id: faceId, face_label: label, basis: "인접대지경계선",
+            distance_m: CIVIL_DISTANCE, status: "참고",
+            article: ARTICLES.CIVIL_242.full,
+            text: "경계로부터 0.5m 이상 — 건축법 이격거리와 별개 열, 합산·대체하지 않음"
+          });
+        }
+      }
+
+      const statuses = measures.map(m => m.status);
+      status = statuses.length ? worstStatus(statuses) : ST_UNKNOWN;
+      if (!measures.length) reasons.push("적용 가능한 기준을 찾지 못했습니다 — 별도 검토");
+    }
+
+    const distances = measures.filter(m => m.distance_m !== null).map(m => m.distance_m);
+    const distance = (measures.length === 1 && distances.length === 1) ? distances[0] : null;
+
+    facesOut.push({
+      face_id: faceId, label: label, boundary: boundary, boundary_label: BOUNDARIES[boundary],
+      status: status, distance_m: distance, measures: measures,
+      civil_law: (boundary === "인접대지경계선" || boundary === "병존"),
+      reasons: reasons, notes: faceNotes, road_20m: road20, setback: setback
+    });
+  });
+
+  const review = [];
+  review.push({code: "MEASURE_BASIS", label: "측정 기준점",
+    value: "외벽 마감면/중심선, 처마·발코니·지하층 돌출부 산입 여부를 명시한 조문 없음 — 허가권자 해석·질의회신 영역(별도 확인)"});
+  if (districtPlan === "있음" || districtPlan === "모름") {
+    review.push({code: "DISTRICT_PLAN", label: "지구단위계획·건축한계선",
+      value: districtPlan === "있음" ? "있음 — 조례보다 강화된 거리·건축한계선이 우선할 수 있음" : "모름(null) — 별도 지정 여부 확인 필요"});
+  }
+  if (bigo2Geometry) {
+    review.push({code: "BIGO2", label: "시행령 [별표 2] 비고 2)",
+      value: bigo2Excluded ? "적용 대상 아님(" + use.byl1 + ") — 조례 기준 유지"
+        : "적용 — 너비 20m 이상 도로면의 건축선 거리만 미적용, 인접대지경계선에는 미전파"});
+  }
+  if (sprinkler === "설치") {
+    review.push({code: "SPRINKLER", label: "자동식 소화설비 인정 범위",
+      value: "‘스프링클러나 그 밖에 이와 비슷한 자동식 소화설비’의 정의는 조문에 없음 — 소방시설법상 설비 해당 여부 별도 확인"});
+  }
+  if (use.family === "의료" && medicalChange) {
+    review.push({code: "MEDICAL_JU", label: "의료시설 용도변경 심의 예외",
+      value: "예외 근거는 조례 제4조가 아니라 [별표 4] 제1호 나목 주(2007. 5. 29. 이전 건축물) — 인용 조문(건축법 제19조제2항) 정합성 별도 확인"});
+  }
+  const hasNone = facesOut.some(f => f.measures.some(m => m.article_code.endsWith("_NONE")));
+  if (hasNone) {
+    review.push({code: "NONE_CONFIRMED", label: "조례 미규정 용도",
+      value: "별표 4에 행이 없는 용도는 ‘기준 없음’으로 단정하지 않았습니다 — 시행령 [별표 2] 바목(그 밖에 건축조례로 정하는 건축물 0.5~6m) 포섭 여부 문구상 불명확(별도 검토)"});
+  }
+  review.push({code: "OTHER_LAWS", label: "타법·민법 병행",
+    value: "민법 제242조 0.5m는 별도 열(합산 금지), 일조권(정북·채광창)·인동거리·도시계획 조례는 본 도구 범위 밖"});
+  review.push({code: "BIGO1", label: "시행령 [별표 2] 비고 1)·3)",
+    value: "비고 1) 2분의 1 완화(2009~2015, 2016~2019, 2021. 11. 2.~2024. 11. 1. 착공신고)와 비고 3) 부속용도 완화(최소 0.5m)는 허가·착공 시점 판정이 필요해 도구 범위 밖"});
+
+  let caseStatus = facesOut.length ? worstStatus(facesOut.map(f => f.status)) : ST_UNKNOWN;
+  if (caseStatus === ST_OK && districtPlan === "있음") caseStatus = ST_REVIEW;
+
+  return {
+    spec_version: SPEC_VERSION, region: region,
+    region_label: regionBlock ? "서울특별시 외 — 미확정" : "서울특별시 기준",
+    zone: zone, zone_label: ZONES[zone], use_type: useKey, use_label: use.label, use_byl1: use.byl1,
+    area_sqm: (inp.area_sqm === null || inp.area_sqm === undefined || String(inp.area_sqm).trim() === "") ? null : String(inp.area_sqm).trim(),
+    urban_apartment: urbanAp, sprinkler: sprinkler, medical_change: medicalChange,
+    medical_built: medicalChange ? medicalBuilt : null, district_plan: districtPlan,
+    measurement_inquiry: measurementInquiry,
+    case_status: caseStatus,
+    status_counts: {
+      [ST_OK]: facesOut.filter(f => f.status === ST_OK).length,
+      [ST_REVIEW]: facesOut.filter(f => f.status === ST_REVIEW).length,
+      [ST_UNKNOWN]: facesOut.filter(f => f.status === ST_UNKNOWN).length
+    },
+    faces: facesOut, civil_law_rows: civilRows,
+    separate_review: review, notes: notes, provenance: PROVENANCE
+  };
+}
+
+/* =====================================================================
+ * 상태 정의 / 프리셋
+ * ===================================================================== */
+const PRESETS = [{"case_id":"SB_OFF_01","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"공장·건축선 500㎡ 경계 3점","variant_id":"area=499.9","label":"499.9㎡ (경계 아래)","input":{"region":"서울특별시","zone":"일반주거","use_type":"FACTORY","area_sqm":"499.9","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_OFF_01","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"공장·건축선 500㎡ 경계 3점","variant_id":"area=500.0","label":"500.0㎡ (경계값, ‘이상’ 포함)","input":{"region":"서울특별시","zone":"일반주거","use_type":"FACTORY","area_sqm":"500.0","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_OFF_01","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"공장·건축선 500㎡ 경계 3점","variant_id":"area=500.1","label":"500.1㎡ (경계 위)","input":{"region":"서울특별시","zone":"일반주거","use_type":"FACTORY","area_sqm":"500.1","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_OFF_02","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"판매시설·건축선 1,000㎡ 경계 3점","variant_id":"area=999.9","label":"999.9㎡ (경계 아래)","input":{"region":"서울특별시","zone":"일반주거","use_type":"SALES","area_sqm":"999.9","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_OFF_02","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"판매시설·건축선 1,000㎡ 경계 3점","variant_id":"area=1000.0","label":"1,000.0㎡ (경계값, ‘이상’ 포함)","input":{"region":"서울특별시","zone":"일반주거","use_type":"SALES","area_sqm":"1000.0","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_OFF_02","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"판매시설·건축선 1,000㎡ 경계 3점","variant_id":"area=1000.1","label":"1,000.1㎡ (경계 위)","input":{"region":"서울특별시","zone":"일반주거","use_type":"SALES","area_sqm":"1000.1","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_OFF_03","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"공장·인접대지경계선 500㎡ 경계 3점","variant_id":"area=499.9","label":"499.9㎡ (경계 아래)","input":{"region":"서울특별시","zone":"일반주거","use_type":"FACTORY","area_sqm":"499.9","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_OFF_03","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"공장·인접대지경계선 500㎡ 경계 3점","variant_id":"area=500.0","label":"500.0㎡ (경계값)","input":{"region":"서울특별시","zone":"일반주거","use_type":"FACTORY","area_sqm":"500.0","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_OFF_03","group_no":1,"group":"규모 경계 (OFF/VAL)","title":"공장·인접대지경계선 500㎡ 경계 3점","variant_id":"area=500.1","label":"500.1㎡ (경계 위)","input":{"region":"서울특별시","zone":"일반주거","use_type":"FACTORY","area_sqm":"500.1","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_CLS_01","group_no":2,"group":"용도·지역·예외 (CLS)","title":"도시형생활주택(아파트형) — 건축선·인접 모두 2m","variant_id":"default","label":"아파트형=예","input":{"region":"서울특별시","zone":"일반주거","use_type":"URBAN","area_sqm":null,"urban_apartment":true,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"},{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_CLS_02","group_no":2,"group":"용도·지역·예외 (CLS)","title":"상업지역 아파트 — 스프링클러 설치/미설치","variant_id":"sprinkler=미설치","label":"스프링클러 미설치","input":{"region":"서울특별시","zone":"상업지역","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_CLS_02","group_no":2,"group":"용도·지역·예외 (CLS)","title":"상업지역 아파트 — 스프링클러 설치/미설치","variant_id":"sprinkler=설치","label":"스프링클러 설치","input":{"region":"서울특별시","zone":"상업지역","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_CLS_03","group_no":2,"group":"용도·지역·예외 (CLS)","title":"의료시설 용도변경 — 2007.5.29. 3갈래","variant_id":"built=이전","label":"2007. 5. 29. 이전","input":{"region":"서울특별시","zone":"일반주거","use_type":"MEDICAL","area_sqm":"1200","urban_apartment":null,"sprinkler":"미설치","medical_change":true,"medical_built":"이전","district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_CLS_03","group_no":2,"group":"용도·지역·예외 (CLS)","title":"의료시설 용도변경 — 2007.5.29. 3갈래","variant_id":"built=이후","label":"2007. 5. 29. 이후","input":{"region":"서울특별시","zone":"일반주거","use_type":"MEDICAL","area_sqm":"1200","urban_apartment":null,"sprinkler":"미설치","medical_change":true,"medical_built":"이후","district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_CLS_03","group_no":2,"group":"용도·지역·예외 (CLS)","title":"의료시설 용도변경 — 2007.5.29. 3갈래","variant_id":"built=모름","label":"건축 시기 모름","input":{"region":"서울특별시","zone":"일반주거","use_type":"MEDICAL","area_sqm":"1200","urban_apartment":null,"sprinkler":"미설치","medical_change":true,"medical_built":"모름","district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_CLS_04","group_no":2,"group":"용도·지역·예외 (CLS)","title":"다가구주택 인접 — 조례 미규정 확인","variant_id":"default","label":"다가구주택 · 일반주거","input":{"region":"서울특별시","zone":"일반주거","use_type":"DETACHED","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"B","label":"측면1","boundary":"인접대지경계선"}]}},{"case_id":"SB_NEG_01","group_no":3,"group":"도로 접면·기준점 (NEG/EXC)","title":"3면 도로 접면 — 완화 단서 없음(음성 케이스)","variant_id":"default","label":"3면 접면 · 도로 12/8/6m","input":{"region":"서울특별시","zone":"일반주거","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로 12m)","boundary":"건축선","road_20m":"비해당","setback":"비해당"},{"face_id":"B","label":"측면1(도로 8m)","boundary":"건축선","road_20m":"비해당","setback":"비해당"},{"face_id":"C","label":"측면2(도로 6m)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_EXC_01","group_no":3,"group":"도로 접면·기준점 (NEG/EXC)","title":"20m 이상 도로 포함 2면 접면 — 건축선 한정, 인접선 비전파","variant_id":"use=APT","label":"아파트 (비고 2 적용 제외)","input":{"region":"서울특별시","zone":"일반주거","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로 20m 이상)","boundary":"건축선","road_20m":"해당","setback":"비해당"},{"face_id":"B","label":"측면1(도로 8m)","boundary":"건축선","road_20m":"비해당","setback":"비해당"},{"face_id":"C","label":"측면2(인접)","boundary":"인접대지경계선"}]}},{"case_id":"SB_EXC_01","group_no":3,"group":"도로 접면·기준점 (NEG/EXC)","title":"20m 이상 도로 포함 2면 접면 — 건축선 한정, 인접선 비전파","variant_id":"use=SALES","label":"판매시설 1,200㎡ (비고 2 적용)","input":{"region":"서울특별시","zone":"일반주거","use_type":"SALES","area_sqm":"1200","urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로 20m 이상)","boundary":"건축선","road_20m":"해당","setback":"비해당"},{"face_id":"B","label":"측면1(도로 8m)","boundary":"건축선","road_20m":"비해당","setback":"비해당"},{"face_id":"C","label":"측면2(인접)","boundary":"인접대지경계선"}]}},{"case_id":"SB_EXC_02","group_no":3,"group":"도로 접면·기준점 (NEG/EXC)","title":"측정 기준점 문의 — 숫자 고정 없이 별도 검토","variant_id":"default","label":"아파트 · 처마/발코니 돌출 문의","input":{"region":"서울특별시","zone":"일반주거","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":true,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_MIX_01","group_no":4,"group":"복합용도·모름 (MIX/NULL)","title":"복합용도 — 단일 기준 강제 적용 금지","variant_id":"default","label":"1층 근생 + 상층 공동주택","input":{"region":"서울특별시","zone":"일반주거","use_type":"MIXED","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"비해당"}]}},{"case_id":"SB_NULL_01","group_no":4,"group":"복합용도·모름 (MIX/NULL)","title":"경계 유형 병존 + 모름(null)","variant_id":"default","label":"A 병존 · B 모름","input":{"region":"서울특별시","zone":"일반주거","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"모서리(도로+인접)","boundary":"병존","road_20m":"비해당","setback":"비해당"},{"face_id":"B","label":"측면1","boundary":"모름"}]}},{"case_id":"SB_NULL_02","group_no":4,"group":"복합용도·모름 (MIX/NULL)","title":"타 지자체 + 도로 후퇴 모름","variant_id":"default","label":"타 지자체 · 후퇴 모름","input":{"region":"타 지자체","zone":"일반주거","use_type":"APT","area_sqm":null,"urban_apartment":null,"sprinkler":"미설치","medical_change":false,"medical_built":null,"district_plan":"없음","measurement_inquiry":false,"faces":[{"face_id":"A","label":"전면(도로)","boundary":"건축선","road_20m":"비해당","setback":"모름"}]}}];
+const state = {faces: [], activePreset: null};
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function statusClass(status) {
+  if (status === ST_OK) return "status-normal";
+  if (status === ST_REVIEW) return "status-review";
+  return "status-unknown";
+}
+function badgeClass(status) {
+  if (status === ST_OK) return "face-badge status-normal";
+  if (status === ST_REVIEW) return "face-badge status-review";
+  return "face-badge status-unknown";
+}
+function esc(text) {
+  return String(text === null || text === undefined ? "" : text)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/* =====================================================================
+ * 입력 UI
+ * ===================================================================== */
+function nextFaceId() {
+  for (let i = 0; i < 26; i++) {
+    const id = String.fromCharCode(65 + i);
+    if (!state.faces.some(f => f.face_id === id)) return id;
+  }
+  return "F" + (state.faces.length + 1);
+}
+
+function renderFaces() {
+  const wrap = $("#faceList");
+  wrap.innerHTML = "";
+  state.faces.forEach((face, idx) => {
+    const showRoad = face.boundary === "건축선" || face.boundary === "병존";
+    const row = document.createElement("div");
+    row.className = "face-row";
+    row.dataset.faceIndex = String(idx);
+    row.dataset.faceId = face.face_id;
+    row.innerHTML =
+      '<div class="face-id">' + esc(face.face_id) + '</div>' +
+      '<div class="face-field"><span>면 라벨</span><input type="text" data-key="label" data-idx="' + idx + '" value="' + esc(face.label) + '" placeholder="예: 전면(도로)"></div>' +
+      '<div class="face-field"><span>경계 유형</span><select data-key="boundary" data-idx="' + idx + '">' +
+        Object.keys(BOUNDARIES).map(k => '<option value="' + k + '"' + (face.boundary === k ? " selected" : "") + ">" + BOUNDARIES[k] + "</option>").join("") +
+      '</select></div>' +
+      '<div class="face-field"><span>너비 20m 이상 도로</span><select data-key="road_20m" data-idx="' + idx + '"' + (showRoad ? "" : " disabled") + ">" +
+        ["해당", "비해당", "모름"].map(v => '<option value="' + v + '"' + (face.road_20m === v ? " selected" : "") + ">" + (v === "모름" ? "모름(null)" : v) + "</option>").join("") +
+      '</select></div>' +
+      '<div class="face-field"><span>건축선 후퇴(4m 미만 등)</span><select data-key="setback" data-idx="' + idx + '"' + (showRoad ? "" : " disabled") + ">" +
+        ["해당", "비해당", "모름"].map(v => '<option value="' + v + '"' + (face.setback === v ? " selected" : "") + ">" + (v === "모름" ? "모름(null)" : v) + "</option>").join("") +
+      '</select></div>' +
+      '<button type="button" class="row-remove" data-remove="' + idx + '" aria-label="' + esc(face.face_id) + '면 삭제">삭제</button>';
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll("input[data-key],select[data-key]").forEach(el => {
+    const evt = el.tagName === "SELECT" ? "change" : "input";
+    el.addEventListener(evt, () => {
+      const i = Number(el.dataset.idx), k = el.dataset.key;
+      state.faces[i][k] = el.value;
+      if (k === "boundary") renderFaces();
+      recalc();
+    });
+  });
+  wrap.querySelectorAll("button[data-remove]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.faces.splice(Number(btn.dataset.remove), 1);
+      renderFaces(); recalc();
+    });
+  });
+}
+
+function readRadio(name) {
+  const el = document.querySelector('input[name="' + name + '"]:checked');
+  return el ? el.value : null;
+}
+function setRadio(name, value) {
+  const list = $$('input[name="' + name + '"]');
+  list.forEach(el => { el.checked = (el.value === value); });
+  if (!list.some(el => el.checked) && list.length) list[0].checked = true;
+}
+
+function readInput() {
+  return {
+    region: $("#region").value,
+    zone: $("#zone").value,
+    use_type: $("#useType").value,
+    area_sqm: $("#areaSqm").value,
+    urban_apartment: $("#useType").value === "URBAN"
+      ? (readRadio("urbanAp") === "예" ? true : (readRadio("urbanAp") === "아니오" ? false : null))
+      : null,
+    sprinkler: readRadio("sprinkler") || "모름",
+    medical_change: $("#medicalChange").checked,
+    medical_built: $("#medicalChange").checked ? (readRadio("medicalBuilt") || "모름") : null,
+    district_plan: readRadio("districtPlan") || "없음",
+    measurement_inquiry: $("#measureInquiry").checked,
+    faces: state.faces.map(f => Object.assign({}, f))
+  };
+}
+
+function applyInput(inp) {
+  $("#region").value = inp.region || REGION_SEOUL;
+  $("#zone").value = inp.zone || "일반주거";
+  $("#useType").value = inp.use_type || "APT";
+  $("#areaSqm").value = (inp.area_sqm === null || inp.area_sqm === undefined) ? "" : String(inp.area_sqm);
+  setRadio("sprinkler", inp.sprinkler || "미설치");
+  setRadio("districtPlan", inp.district_plan || "없음");
+  $("#measureInquiry").checked = !!inp.measurement_inquiry;
+  $("#medicalChange").checked = !!inp.medical_change;
+  setRadio("medicalBuilt", inp.medical_built || "모름");
+  if (inp.urban_apartment === true) setRadio("urbanAp", "예");
+  else if (inp.urban_apartment === false) setRadio("urbanAp", "아니오");
+  else setRadio("urbanAp", "모름");
+  state.faces = (inp.faces || []).map((f, i) => ({
+    face_id: f.face_id || String.fromCharCode(65 + i),
+    label: f.label || "",
+    boundary: f.boundary || "모름",
+    road_20m: f.road_20m || "비해당",
+    setback: f.setback || "비해당"
+  }));
+  renderFaces();
+  syncConditionalRows();
+  recalc();
+}
+
+const AREA_FAMILIES = ["공장", "창고", "판매숙박문화", "의료", "운동", "운수자동차위험물"];
+function syncConditionalRows() {
+  const use = $("#useType").value;
+  $("#urbanRow").hidden = use !== "URBAN";
+  $("#medicalRow").hidden = use !== "MEDICAL";
+  const fam = (USES[use] || {}).family;
+  const needsArea = AREA_FAMILIES.includes(fam);
+  const areaEl = $("#areaSqm");
+  areaEl.disabled = !needsArea;
+  if (!needsArea) areaEl.value = "";
+  $("#areaHint").textContent = needsArea
+    ? "소수점 포함 정확 비교(499.9 / 500.0 / 500.1) — 조례의 ‘이상/미만’ 경계를 그대로 판정합니다."
+    : "이 용도는 당해 용도 바닥면적 축을 쓰지 않습니다(공동주택·단독주택 등).";
+}
+
+function updateSummary(inp) {
+  const use = USES[inp.use_type] || {label: "-"};
+  const chips = [
+    inp.region === REGION_SEOUL ? "서울특별시 기준" : "서울 외 지역 — 미확정",
+    ZONES[inp.zone] || inp.zone,
+    use.label,
+    "면 " + state.faces.length + "개",
+    (inp.area_sqm && String(inp.area_sqm).trim() !== "") ? "면적 " + inp.area_sqm + "㎡"
+      : (AREA_FAMILIES.includes(use.family) ? "면적 미입력" : "면적 축 없음")
+  ];
+  const wrap = $("#summaryChips");
+  wrap.innerHTML = chips.map((c, i) =>
+    '<span class="chip' + (i === 0 && inp.region !== REGION_SEOUL ? " warn" : "") + '">' + esc(c) + "</span>").join("");
+}
+
+/* =====================================================================
+ * 결과 렌더링
+ * ===================================================================== */
+function distanceCell(face) {
+  if (!face.measures.length) {
+    const cls = face.status === ST_UNKNOWN ? "dist-none unknown" : "dist-none";
+    return '<span class="' + cls + '" data-distance="">숫자 미확정</span>';
+  }
+  return face.measures.map(m => {
+    const tag = face.measures.length > 1 ? '<span class="mtag">' + esc(m.basis) + "</span>" : "";
+    const dist = m.distance_m !== null
+      ? '<span class="dist" data-distance="' + esc(m.distance_m) + '">' + esc(m.distance_m) + 'm<span class="du"> 이상</span></span>'
+      : '<span class="dist-none' + (m.status === ST_UNKNOWN ? " unknown" : "") + '" data-distance="">숫자 미확정</span>';
+    return '<div class="measure-line" data-basis="' + esc(m.basis) + '" data-status="' + esc(m.status) + '" data-distance="' + esc(m.distance_m === null ? "" : m.distance_m) + '">' + tag + dist + "</div>";
+  }).join("");
+}
+
+function articleCell(face) {
+  if (!face.measures.length) return '<span class="article">—</span>';
+  return face.measures.map(m => {
+    const art = ARTICLES[m.article_code] || {short: m.article_code};
+    return '<span class="article"><span class="acode">' + esc(art.short) + "</span>" +
+      (m.note ? '<span class="mnote">' + esc(m.note) + "</span>" : "") + "</span>";
+  }).join("");
+}
+
+function renderResult(res) {
+  const badge = $("#caseStatus");
+  badge.className = "status-badge " + statusClass(res.case_status);
+  badge.textContent = res.case_status;
+  badge.dataset.status = res.case_status;
+
+  $("#countOk").textContent = res.status_counts[ST_OK];
+  $("#countReview").textContent = res.status_counts[ST_REVIEW];
+  $("#countUnknown").textContent = res.status_counts[ST_UNKNOWN];
+  $("#resultNote").textContent = res.region === REGION_SEOUL
+    ? "서울특별시 기준 · 1차 참고 검산 · 확정 아님"
+    : "서울특별시 외 지역 — 해당 지자체 조례 확인 전까지 숫자를 만들지 않습니다.";
+
+  const body = $("#faceTableBody");
+  body.innerHTML = "";
+  $("#faceTableCaption").textContent = "면별 최소 이격거리 — " + res.use_label + " · " + ZONES[res.zone];
+
+  res.faces.forEach(face => {
+    const tr = document.createElement("tr");
+    tr.className = "face-row-data";
+    tr.dataset.faceId = face.face_id;
+    tr.dataset.status = face.status;
+    tr.dataset.distance = face.distance_m === null ? "" : face.distance_m;
+    tr.dataset.civilLaw = face.civil_law ? "1" : "0";
+
+    const reasonHtml = face.reasons.map(r =>
+      '<span class="reason' + (face.status === ST_UNKNOWN ? " unknown" : "") + '">' + esc(r) + "</span>").join("");
+    const measureReason = face.measures.filter(m => m.reason).map(m =>
+      '<span class="reason">' + esc(m.reason) + "</span>").join("");
+    const noteHtml = face.notes.map(n => '<span class="face-note">' + esc(n) + "</span>").join("") +
+      face.measures.filter(m => m.note).map(m => '<span class="face-note">' + esc(m.note) + "</span>").join("");
+
+    tr.innerHTML =
+      '<td data-label="면"><div class="face-key"><span class="fid">' + esc(face.face_id) + '</span><span class="flabel">' + esc(face.label || face.face_id) + "</span></div></td>" +
+      '<td data-label="경계 유형"><span class="btype">' + esc(face.boundary_label) + "</span>" +
+        (face.civil_law ? '<span class="btype-sub">민법 참고 행 분리 표시</span>' : "") + "</td>" +
+      '<td class="cell-dist" data-label="건축법 최소 이격거리" data-distance="' + esc(face.distance_m === null ? "" : face.distance_m) + '">' + distanceCell(face) + "</td>" +
+      '<td class="cell-article" data-label="근거 조문 (표기)">' + articleCell(face) + "</td>" +
+      '<td class="cell-status" data-label="상태"><span class="' + badgeClass(face.status) + '" data-status="' + esc(face.status) + '">' + esc(face.status) + "</span>" +
+        reasonHtml + measureReason + noteHtml + "</td>";
+    body.appendChild(tr);
+  });
+
+  // 공통 비고
+  const notesBox = $("#caseNotes");
+  if (res.notes && res.notes.length) {
+    notesBox.hidden = false;
+    notesBox.innerHTML = res.notes.map(n => '<div class="case-note">' + esc(n) + "</div>").join("");
+  } else {
+    notesBox.hidden = true;
+    notesBox.innerHTML = "";
+  }
+
+  // 민법 참고 — 별도 표
+  const civilBody = $("#civilTableBody");
+  civilBody.innerHTML = "";
+  if (res.civil_law_rows.length) {
+    $("#civilTable").hidden = false;
+    $("#civilEmpty").hidden = true;
+    res.civil_law_rows.forEach(row => {
+      const tr = document.createElement("tr");
+      tr.dataset.faceId = row.face_id;
+      tr.dataset.distance = row.distance_m;
+      tr.innerHTML = "<td><b>면 " + esc(row.face_id) + "</b>" + (row.face_label ? " · " + esc(row.face_label) : "") + "</td>" +
+        '<td class="cdist">' + esc(row.distance_m) + "m 이상</td>" +
+        "<td>" + esc(row.text) + "</td>";
+      civilBody.appendChild(tr);
+    });
+  } else {
+    $("#civilTable").hidden = true;
+    $("#civilEmpty").hidden = false;
+  }
+  $("#civilNote").textContent = "민법 제242조는 사법상 의무입니다. 위 표의 0.5m는 건축법·조례 이격거리(구간 2 표)와 별개이며 어떤 값에도 합산하지 않습니다.";
+
+  // 별도 검토
+  const reviewList = $("#separateReviewList");
+  reviewList.innerHTML = res.separate_review.map(item =>
+    '<li class="review-item" data-code="' + esc(item.code) + '"><span class="review-label">' + esc(item.label) + "</span>" +
+    '<span class="review-value">' + esc(item.value) + "</span></li>").join("");
+
+  // 출처
+  const prov = res.provenance;
+  $("#provenanceFooter").innerHTML =
+    '<div class="prov-line">' + esc(prov.SEOUL_BYL4.name) + " · " + esc(prov.SEOUL_BYL4.ordinance_no) +
+      " · [별표 4] 개정 " + esc(prov.SEOUL_BYL4.amended) + " · 시행 " + esc(prov.SEOUL_BYL4.effective) + "</div>" +
+    '<div class="prov-line">' + esc(prov.GEB_DEC_BYL2.name) + " · " + esc(prov.GEB_DEC_BYL2.decree_no) +
+      " · [별표 2] 개정 " + esc(prov.GEB_DEC_BYL2.amended) + " · 시행 " + esc(prov.GEB_DEC_BYL2.effective) + "</div>" +
+    '<div class="prov-line">' + esc(prov.CIVIL_242.name) + " · " + esc(prov.CIVIL_242.law_no) +
+      " · 시행 " + esc(prov.CIVIL_242.effective) + " (참고 플래그 전용)</div>" +
+    '<div class="prov-spec">spec v' + SPEC_VERSION + " · 확인일 2026-12-17 · 픽스처 " + PRESETS.length + "변형 / 13건 · " +
+      "원문 보관 law_src/geb_dec_byl2.pdf · law_src/seoul_byl4_170170895.png</div>";
+}
+
+function renderProbe(res) {
+  const fam = (USES[res.use_type] || {}).family;
+  let values = null, threshold = null;
+  if (fam === "공장" || fam === "창고" || fam === "운수자동차위험물") { threshold = 500; values = ["499.9", "500.0", "500.1"]; }
+  else if (fam === "판매숙박문화" || fam === "의료" || fam === "운동") { threshold = 1000; values = ["999.9", "1000.0", "1000.1"]; }
+  const card = $("#probeCard");
+  if (!values || !res.faces.length) { card.hidden = true; return; }
+  card.hidden = false;
+
+  $("#probeHead").innerHTML = "<tr><th>면적(㎡)</th>" +
+    res.faces.map(f => "<th>면 " + esc(f.face_id) + "</th>").join("") + "</tr>";
+  const body = $("#probeBody");
+  body.innerHTML = "";
+  values.forEach(v => {
+    const inp = Object.assign({}, readInput(), {area_sqm: v});
+    let out;
+    try { out = evaluateSetback(inp); } catch (e) { return; }
+    const tr = document.createElement("tr");
+    tr.dataset.area = v;
+    tr.innerHTML = '<td class="parea">' + esc(v) + (v === threshold + ".0" ? " (경계값)" : "") + "</td>" +
+      out.faces.map((f, i) => {
+        const orig = res.faces[i];
+        const d = f.distance_m === null ? "숫자 미확정" : f.distance_m + "m 이상";
+        return "<td><b>" + esc(d) + "</b><br><span style=\"font-size:10.5px;color:#5a6b80\">" + esc(f.status) + "</span></td>";
+      }).join("");
+    body.appendChild(tr);
+  });
+}
+
+/* =====================================================================
+ * 계산 진입점
+ * ===================================================================== */
+function recalc() {
+  const inp = readInput();
+  updateSummary(inp);
+  const err = $("#areaError"), banner = $("#inputErrorBanner");
+  try {
+    parseDecimal(inp.area_sqm);
+    err.hidden = true; banner.hidden = true;
+  } catch (e) {
+    err.textContent = e.message;
+    err.hidden = false;
+    banner.textContent = "입력 오류 — " + e.message + ". 수정하면 결과가 다시 계산됩니다.";
+    banner.hidden = false;
+    return;
+  }
+  let res;
+  try { res = evaluateSetback(inp); }
+  catch (e) {
+    banner.textContent = "입력 오류 — " + e.message;
+    banner.hidden = false;
+    return;
+  }
+  renderResult(res);
+  renderProbe(res);
+  window.__setbackResult = res;
+}
+
+/* =====================================================================
+ * 프리셋 UI
+ * ===================================================================== */
+function renderPresets() {
+  const select = $("#presetSelect");
+  const byCase = new Map();
+  PRESETS.forEach((p, i) => {
+    if (!byCase.has(p.case_id)) byCase.set(p.case_id, []);
+    byCase.get(p.case_id).push(Object.assign({index: i}, p));
+  });
+
+  select.innerHTML = '<option value="">— 픽스처 선택 —</option>' +
+    Array.from(byCase.entries()).map(([caseId, list]) =>
+      '<optgroup label="' + esc(caseId + " · " + list[0].title) + '">' +
+      list.map(p => '<option value="' + p.index + '">' + esc(caseId + " · " + p.label) + "</option>").join("") +
+      "</optgroup>").join("");
+
+  const btnWrap = $("#presetButtons");
+  btnWrap.innerHTML = "";
+  Array.from(byCase.keys()).forEach(caseId => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = caseId;
+    b.dataset.caseId = caseId;
+    b.title = byCase.get(caseId)[0].title;
+    b.addEventListener("click", () => loadPreset(byCase.get(caseId)[0].index));
+    btnWrap.appendChild(b);
+  });
+
+  select.addEventListener("change", () => {
+    if (select.value !== "") loadPreset(Number(select.value));
+  });
+}
+
+function loadPreset(index) {
+  const preset = PRESETS[index];
+  if (!preset) return;
+  state.activePreset = preset;
+  applyInput(JSON.parse(JSON.stringify(preset.input)));
+  $("#presetSelect").value = String(index);
+
+  $$("#presetButtons button").forEach(b => b.classList.toggle("active", b.dataset.caseId === preset.case_id));
+
+  const caseVariants = PRESETS.map((p, i) => Object.assign({index: i}, p)).filter(p => p.case_id === preset.case_id);
+  const row = $("#variantRow");
+  if (caseVariants.length > 1) {
+    row.hidden = false;
+    row.innerHTML = '<span class="vlab">변형</span>' + caseVariants.map(p =>
+      '<button type="button" data-index="' + p.index + '" class="' + (p.index === index ? "active" : "") + '">' + esc(p.label) + "</button>").join("");
+    row.querySelectorAll("button").forEach(b => b.addEventListener("click", () => loadPreset(Number(b.dataset.index))));
+  } else {
+    row.hidden = true;
+    row.innerHTML = "";
+  }
+}
+
+/* =====================================================================
+ * 초기화
+ * ===================================================================== */
+function init() {
+  renderPresets();
+  $("#addFaceBtn").addEventListener("click", () => {
+    state.faces.push({face_id: nextFaceId(), label: "", boundary: "인접대지경계선", road_20m: "비해당", setback: "비해당"});
+    renderFaces(); recalc();
+  });
+  ["#region", "#zone", "#useType", "#areaSqm", "#medicalChange", "#measureInquiry"].forEach(sel => {
+    const el = $(sel);
+    el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+      if (el.id === "useType") syncConditionalRows();
+      recalc();
+    });
+  });
+  $$('input[name="sprinkler"],input[name="districtPlan"],input[name="urbanAp"],input[name="medicalBuilt"]').forEach(el => {
+    el.addEventListener("change", recalc);
+  });
+
+  // 기본: 첫 프리셋의 ‘경계값’ 변형(있으면) 아니면 첫 변형
+  const start = PRESETS.findIndex(p => p.label.indexOf("경계값") >= 0);
+  loadPreset(start >= 0 ? start : 0);
+}
+
+document.addEventListener("DOMContentLoaded", init);
+window.evaluateSetback = evaluateSetback;
+window.__PRESETS = PRESETS;
+</script>
+</body>
+</html>

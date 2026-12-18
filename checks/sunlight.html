@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>정북방향 일조권 사선제한 1차 검산기 — spec v0.1 (서울특별시 기준)</title>
+<style>
+:root{
+  --bg:#eef1f5; --paper:#ffffff; --ink:#14202e; --muted:#5a6674;
+  --line:#d5dce5; --line-soft:#e6ebf1;
+  --navy:#1d4e89; --navy-dark:#12355f; --navy-soft:#e8f0f9;
+  --green:#0f6b3f; --green-bg:#e6f4ec; --green-line:#9fd3b4;
+  --orange:#8a4b00; --orange-bg:#fff0d6; --orange-line:#e7bd72;
+  --red:#a5231b; --red-bg:#fdecea; --red-line:#e8b0aa;
+  --amber-card:#fff8ec; --amber-line:#d8962b; --amber-dark:#7a4500;
+  --teal:#0b5a63; --teal-bg:#e9f6f7; --teal-line:#8fc6cb;
+  --slate:#3c4a5a; --slate-bg:#f1f4f8; --slate-line:#c4cfdb;
+  --radius:14px;
+  --font:"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;}
+.page{max-width:1140px;margin:0 auto;padding:22px 20px calc(48px + env(safe-area-inset-bottom));}
+
+/* ---------- 문서 머리 ---------- */
+.doc-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap;}
+.doc-title{margin:0;font-size:23px;font-weight:800;letter-spacing:-.01em;color:#102339;}
+.doc-title .ver{font-size:11.5px;font-weight:700;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:6px;letter-spacing:.02em;}
+.doc-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px;}
+.doc-meta{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.5;}
+
+/* ---------- 상단 고정 배너 (경계 1줄 + 적용 시점 1줄 = 2줄 고정) ---------- */
+.sticky-header{position:sticky;top:0;z-index:70;margin-bottom:16px;}
+.top-banner{display:flex;flex-direction:column;gap:2px;background:#182a3d;color:#fff;padding:9px 16px 10px;border-radius:12px 12px 0 0;}
+.tb-line{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;letter-spacing:-.005em;line-height:1.45;}
+.tb-line.tb-timing{font-size:12px;font-weight:600;color:#cfdcea;}
+.tb-icon{display:inline-flex;width:19px;height:19px;border-radius:50%;background:#f2b134;color:#3a2600;font-weight:900;justify-content:center;align-items:center;font-size:12px;flex:none;}
+.summary-bar{display:flex;align-items:flex-start;gap:10px;background:#f8fafc;border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:8px 14px 9px;box-shadow:0 4px 14px rgba(20,32,46,.08);}
+.summary-label{font-size:11.5px;font-weight:800;color:var(--navy);white-space:nowrap;padding-top:3px;letter-spacing:.01em;}
+.chips{display:flex;flex-wrap:wrap;gap:5px 6px;}
+.chip{display:inline-flex;align-items:center;background:#e9eef5;border:1px solid #cbd6e3;color:#22364d;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;white-space:nowrap;}
+.chip.warn{background:var(--red-bg);border-color:var(--red-line);color:var(--red);}
+.chip.ok{background:var(--green-bg);border-color:var(--green-line);color:var(--green);}
+
+/* ---------- 카드 공통 ---------- */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 22px rgba(20,32,46,.05);}
+.section-card{padding:18px 22px 22px;margin-bottom:16px;}
+.section-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid var(--line-soft);}
+.section-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.step-no{font-size:11px;font-weight:800;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;letter-spacing:.03em;white-space:nowrap;}
+.section-note{font-size:11.5px;color:var(--muted);margin-left:auto;}
+.scope-tag{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;color:#7a4500;background:#fff0d6;border:1px solid #e7bd72;border-radius:999px;padding:1px 9px;letter-spacing:.02em;white-space:nowrap;}
+
+/* ---------- 프리셋 ---------- */
+.preset-bar{display:flex;flex-direction:column;gap:8px;background:#f4f7fb;border:1px solid var(--line-soft);border-radius:11px;padding:10px 12px;margin-bottom:16px;}
+.preset-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+.preset-label{font-size:12px;font-weight:800;color:var(--navy);white-space:nowrap;}
+.preset-select{height:33px;border:1px solid #bccad9;border-radius:8px;background:#fff;padding:0 8px;font-family:inherit;font-size:12.5px;flex:1 1 380px;max-width:680px;color:var(--ink);}
+.preset-buttons{display:flex;flex-wrap:wrap;gap:4px;}
+.preset-buttons button{border:1px solid #c3cfdd;background:#fff;color:#2a3d52;border-radius:7px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.7;}
+.preset-buttons button:hover{background:#eaf1f9;}
+.preset-buttons button.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+
+/* ---------- 입력 ---------- */
+.sub-block{border:1px solid var(--line-soft);border-radius:12px;padding:12px 16px 13px;margin:0 0 13px;min-width:0;}
+.sub-block legend{font-weight:800;font-size:13.5px;padding:0 6px;color:#1c2f45;}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 18px;}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.field > label,.field-label{font-size:11.5px;font-weight:800;color:#3c5068;letter-spacing:.01em;}
+.field .hint{font-size:11px;color:var(--muted);font-weight:600;}
+.req{display:inline-block;font-size:9.5px;font-weight:800;color:#fff;background:var(--navy);border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:middle;letter-spacing:.02em;}
+input[type=text],select{font-family:inherit;font-size:13px;color:var(--ink);}
+input[type=text]{height:35px;border:1.5px solid #c5d0dd;border-radius:8px;padding:0 10px;background:#fff;width:100%;}
+select{height:35px;border:1.5px solid #c5d0dd;border-radius:8px;padding:0 8px;background:#fff;width:100%;}
+input[type=text]:focus,select:focus,button:focus-visible,summary:focus-visible{outline:2px solid #3c7cc4;outline-offset:1px;}
+.area-wrap{display:flex;align-items:center;gap:6px;}
+.area-wrap input{flex:1 1 auto;min-width:0;}
+.unit{font-size:12px;color:var(--muted);white-space:nowrap;}
+.fixed-value{display:flex;align-items:center;height:35px;border:1.5px solid #dbe3ec;border-radius:8px;background:#f3f6fa;padding:0 10px;font-size:13px;font-weight:800;color:#3c5068;}
+.segmented{display:flex;flex-wrap:wrap;gap:6px;}
+.segmented label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #c5d0dd;background:#fff;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700;cursor:pointer;color:#33465a;}
+.segmented input{accent-color:var(--navy);margin:0;}
+.segmented label:has(input:checked){border-color:var(--navy);background:var(--navy-soft);color:var(--navy-dark);}
+
+/* 높이 입력 바로 옆 — 부분별 높이 차등 */
+.height-adj{margin-top:6px;border:1px solid var(--blue-line, #a9c5e8);background:#f6faff;border-radius:10px;padding:8px 11px 9px;display:flex;flex-direction:column;gap:5px;}
+.height-adj .field-label{font-size:11px;color:#1c3f6b;}
+.cond-note{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:800;color:var(--teal);background:var(--teal-bg);border:1px solid var(--teal-line);border-radius:7px;padding:2px 9px;line-height:1.6;}
+
+/* 예외 묶음(접기) */
+.cond-group{border:1px solid var(--line);border-radius:12px;background:#fafcff;margin:0 0 13px;padding:0;}
+.cond-group > summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:800;color:#1c2f45;}
+.cond-group > summary::-webkit-details-marker{display:none;}
+.cond-group > summary::before{content:"▸";font-size:12px;color:var(--navy);}
+.cond-group[open] > summary::before{content:"▾";}
+.cond-group .summary-sub{font-size:11.5px;color:var(--muted);font-weight:600;}
+.cond-group-body{display:flex;flex-direction:column;gap:9px;padding:0 14px 13px;}
+.cond-q{border:1px solid #c9d9ec;background:#fff;border-radius:10px;padding:8px 12px 9px;}
+.cond-q .field-label{font-size:11.5px;}
+.cond-q .hint{display:block;margin-top:3px;}
+#condGroupSummary{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:800;background:var(--amber-card);border:1px solid var(--amber-line);color:var(--amber-dark);}
+#condGroupSummary.done{background:var(--green-bg);border-color:var(--green-line);color:var(--green);}
+
+/* 실행 버튼 + 인라인 안내 */
+.action-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px;}
+.btn{border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:8px 18px;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;}
+.btn:hover{background:var(--navy-dark);}
+.cond-pending{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#7a4500;background:var(--amber-card);border:1px solid var(--amber-line);border-radius:8px;padding:4px 11px;line-height:1.55;}
+
+/* ---------- 결과 ---------- */
+#resultCard{border-width:1.5px;}
+#resultCard[data-status="적합"]{border-color:var(--green-line);}
+#resultCard[data-status="미달"]{border-color:var(--red-line);}
+#resultCard[data-status="별도 검토"]{border-color:var(--orange-line);}
+#resultCard[data-status="미확정"]{border-color:var(--teal-line);}
+#resultCard[data-status="입력 오류"]{border-color:#c9b3cf;border-style:dashed;}
+#resultCard[data-status="stale"]{border-color:var(--slate-line);border-style:dashed;}
+.status-stale{color:var(--slate);background:var(--slate-bg);border-color:var(--slate-line);}
+.stale-note{margin:0 0 12px;font-size:12.5px;font-weight:800;color:#33465a;background:var(--slate-bg);border:1px solid var(--slate-line);border-radius:9px;padding:7px 12px;line-height:1.55;}
+.verdict-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:12px;}
+.badge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 14px;font-size:15px;font-weight:900;border:1.5px solid;white-space:nowrap;width:fit-content;line-height:1.5;}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;}
+.badge.status-ok{color:var(--green);background:var(--green-bg);border-color:var(--green-line);}
+.badge.status-short{color:var(--red);background:var(--red-bg);border-color:var(--red-line);}
+.badge.status-review{color:var(--orange);background:var(--orange-bg);border-color:var(--orange-line);}
+.badge.status-undetermined{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-line);}
+.badge.status-error{color:#6d246d;background:#f6eaf6;border-color:#cfb2cf;border-style:dashed;}
+.reason-line{font-size:12.5px;font-weight:800;color:#5c3a00;background:#fff7e6;border-left:4px solid #d8962b;border-radius:0 8px 8px 0;padding:6px 11px;line-height:1.6;flex:1 1 300px;}
+#resultCard[data-status="미확정"] .reason-line{color:#0b4a51;background:#eef8f9;border-left-color:var(--teal);}
+#resultCard[data-status="입력 오류"] .reason-line{color:#5a1f5a;background:#f9f0f9;border-left-color:#a86aa8;}
+
+.required-block{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px;border:1px solid var(--line-soft);border-radius:12px;background:#fbfcfe;padding:11px 15px 12px;margin-bottom:12px;}
+.required-label{font-size:11.5px;font-weight:800;color:#3c5068;}
+.required-value{font-size:34px;font-weight:900;letter-spacing:-.02em;color:#0f2f55;line-height:1.1;}
+.required-value.empty{color:#8b97a6;}
+.required-exact{font-size:11.5px;font-weight:700;color:#5a6674;line-height:1.45;flex:1 1 240px;}
+.required-exact b{color:#17304c;font-weight:900;}
+
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px 14px;margin-bottom:12px;}
+.meta-cell{display:flex;flex-direction:column;gap:2px;min-width:0;border-top:1px solid var(--line-soft);padding-top:7px;}
+.meta-label{font-size:10.5px;font-weight:800;color:#6b7c8f;letter-spacing:.01em;}
+.meta-value{font-size:13.5px;font-weight:800;color:#0f2f55;}
+.meta-value.empty{color:#8b97a6;}
+.margin-box{display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+.margin-dir{display:inline-block;font-size:11px;font-weight:900;border-radius:5px;padding:0 7px;line-height:1.75;white-space:nowrap;}
+.margin-dir.ok{color:var(--green);background:var(--green-bg);border:1px solid var(--green-line);}
+.margin-dir.over{color:var(--red);background:var(--red-bg);border:1px solid var(--red-line);}
+.margin-val{font-weight:900;color:#0f2f55;}
+.article-text{font-size:11.5px;font-weight:700;color:#33465a;line-height:1.5;}
+
+.cond-summary{display:flex;flex-wrap:wrap;gap:5px 6px;margin-top:2px;}
+.cond-chip{display:inline-flex;align-items:center;background:#f1f4f8;border:1px solid #cfd8e3;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;color:#33465a;}
+.cond-chip.missing{background:var(--amber-card);border-color:var(--amber-line);color:var(--amber-dark);}
+.cond-chip.unknown{background:var(--teal-bg);border-color:var(--teal-line);color:var(--teal);}
+.cond-chip.selected-yes{background:#fff0d6;border-color:var(--orange-line);color:var(--orange);}
+
+/* 결과 카드 바로 아래 고정 각주 */
+.rounding-note{margin:0 0 16px;font-size:12px;font-weight:700;color:#4f3a12;background:#fff8ec;border:1px solid var(--amber-line);border-radius:9px;padding:7px 12px;line-height:1.55;}
+
+/* 기준표 */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;}
+.band-table{width:100%;border-collapse:collapse;font-size:12px;min-width:560px;}
+.band-table th{background:#eef3f9;color:#31465e;font-size:11px;font-weight:800;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.band-table td{padding:6px 10px;border-bottom:1px solid var(--line-soft);}
+.band-table tr:last-child td{border-bottom:none;}
+
+.provenance-footer{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line-soft);font-size:11px;color:var(--muted);line-height:1.65;}
+.prov-spec{font-weight:800;color:#33465a;}
+.page-foot{margin:16px 2px 0;font-size:11px;color:var(--muted);line-height:1.65;text-align:center;}
+
+/* ---------- 모바일 ---------- */
+@media (max-width:900px){
+  .page{padding:16px 12px calc(40px + env(safe-area-inset-bottom));}
+  .doc-title{font-size:20px;}
+  .doc-meta{text-align:left;}
+  .section-card{padding:14px 13px 16px;}
+  .section-note{margin-left:0;flex-basis:100%;}
+  .action-row{flex-direction:column;align-items:stretch;}
+  .cond-pending{align-self:flex-start;}
+  .required-value{font-size:29px;}
+  .top-banner{padding:8px 12px 9px;}
+  .tb-line{font-size:12.5px;}
+  .tb-line.tb-timing{font-size:11.5px;}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="doc-head">
+    <div>
+      <h1 class="doc-title">정북방향 일조권 사선제한 1차 검산기 <span class="ver">spec v0.1 · 프로토타입</span></h1>
+      <p class="doc-sub">서울특별시 기준 · 전용·일반주거지역 높이 구간별 최소 이격거리 대조 · 단일 HTML/JS</p>
+    </div>
+    <div class="doc-meta">기준 확인일 2026-12-18<br>fixtures_v0.1.json 57케이스 내장</div>
+  </div>
+
+  <!-- 상단 고정: 경계 문구 1줄 + 적용 시점 1줄 (2줄만) -->
+  <header class="sticky-header">
+    <div id="topBanner" class="top-banner" role="note">
+      <div class="tb-line tb-scope">
+        <span class="tb-icon" aria-hidden="true">!</span>
+        <span id="topBannerScope">서울특별시 기준 · 1차 참고 검산 · 확정 아님</span>
+      </div>
+      <div class="tb-line tb-timing" id="topBannerTiming">2026. 11. 12. 이후 건축허가 신청·건축신고 기준 (종전 규정 적용 건 별도 확인)</div>
+    </div>
+    <div class="summary-bar">
+      <span class="summary-label">현재 입력 요약</span>
+      <div id="summaryChips" class="chips"></div>
+    </div>
+  </header>
+
+  <!-- ================= 입력 · 검증 ================= -->
+  <section id="sectionInput" class="card section-card">
+    <div class="section-head">
+      <span class="step-no">구간 1</span>
+      <h2>입력 · 검증</h2>
+      <span class="section-note">입력이 바뀌면 이전 결과 숫자를 비우고 ‘다시 계산 필요’로 전환</span>
+    </div>
+
+    <div class="preset-bar">
+      <div class="preset-row">
+        <label class="preset-label" for="presetSelect">픽스처 프리셋 (57케이스)</label>
+        <select id="presetSelect" class="preset-select" aria-label="픽스처 프리셋 선택"></select>
+      </div>
+      <div class="preset-row"><div id="presetButtons" class="preset-buttons"></div></div>
+    </div>
+
+    <fieldset class="sub-block">
+      <legend>기본 조건</legend>
+      <div class="field-grid">
+        <div class="field">
+          <span class="field-label">지역</span>
+          <div class="fixed-value" id="regionValue">서울특별시 (v0.1 고정)</div>
+          <span class="hint">서울특별시 외 지역은 범위 밖 — 미확정으로 닫힙니다.</span>
+        </div>
+
+        <div class="field">
+          <label for="zoneType">내 대지 용도지역 <span class="req">필수</span></label>
+          <select id="zoneType" aria-label="내 대지 용도지역">
+            <option value="">용도지역 선택</option>
+            <optgroup label="전용·일반주거지역 (v0.1 계산 대상)">
+              <option value="제1종전용주거지역">제1종전용주거지역</option>
+              <option value="제2종전용주거지역">제2종전용주거지역</option>
+              <option value="제1종일반주거지역">제1종일반주거지역</option>
+              <option value="제2종일반주거지역">제2종일반주거지역</option>
+              <option value="제3종일반주거지역">제3종일반주거지역</option>
+            </optgroup>
+            <optgroup label="그 외 용도지역 (적용 대상 아님 → 별도 검토)">
+              <option value="준주거지역">준주거지역</option>
+              <option value="상업지역">상업지역</option>
+              <option value="공업지역">공업지역</option>
+              <option value="녹지지역">녹지지역</option>
+            </optgroup>
+            <optgroup label="확인 불가">
+              <option value="모름">모름(null)</option>
+            </optgroup>
+          </select>
+          <span class="hint">건축법 제61조제1항 본문의 대상 지역 한정.</span>
+        </div>
+
+        <div class="field">
+          <label for="northZone">정북방향 인접대지 용도지역 <span class="req">필수</span></label>
+          <select id="northZone" aria-label="정북방향 인접대지 용도지역">
+            <option value="">선택</option>
+            <option value="전용주거·일반주거지역">전용주거·일반주거지역</option>
+            <option value="그 외 용도지역">그 외 용도지역</option>
+            <option value="모름">모름(null)</option>
+          </select>
+          <span class="hint">‘그 외 용도지역’은 영 제86조제2항제1호 → 별도 검토.</span>
+        </div>
+
+        <div class="field">
+          <label for="height">건축물 최고높이 <span class="req">필수</span></label>
+          <div class="area-wrap">
+            <input id="height" type="text" inputmode="decimal" placeholder="예: 12" autocomplete="off" aria-label="건축물 최고높이(m)">
+            <span class="unit">m</span>
+          </div>
+          <span class="hint">지표면(고저차 시 평균 수평면)부터 가장 높은 부분 상단까지 — 보수적 1차 검산 기준.</span>
+          <div class="height-adj" id="heightAdj">
+            <span class="field-label">부분별 높이 차등 <span class="req">필수</span></span>
+            <div class="segmented" id="grp_partial_height_difference" role="radiogroup" aria-label="부분별 높이 차등 해당 여부">
+              <label><input type="radio" name="cond_partial_height_difference" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_partial_height_difference" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_partial_height_difference" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_partial_height_difference" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">건축물 각 부분의 높이가 달라 단일 최고높이 기준으로 판정이 갈릴 수 있는 경우 ‘해당’ → 별도 검토.</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="setback">정북방향 이격거리 <span class="req">필수</span></label>
+          <div class="area-wrap">
+            <input id="setback" type="text" inputmode="decimal" placeholder="예: 5.5" autocomplete="off" aria-label="정북방향 인접대지경계선까지의 이격거리(m)">
+            <span class="unit">m</span>
+          </div>
+          <span class="hint">정북방향 인접대지경계선까지의 수평 이격거리. 0은 경계선상 유효 입력(미달 판정), 음수·누락만 입력 오류.</span>
+        </div>
+      </div>
+    </fieldset>
+
+    <details class="cond-group" id="condGroup">
+      <summary>
+        <span>조건부 예외 7종 (모든 검산 필수 선택 · 기본 선택 없음)</span>
+        <span id="condGroupSummary">조건부 8개 중 8개 미선택</span>
+        <span class="summary-sub">‘해당’은 별도 검토, ‘모름’은 미확정 — 일괄 선택 버튼은 두지 않습니다.</span>
+      </summary>
+      <div class="cond-group-body">
+        <div class="cond-q" data-field="south_direction_exception">
+          <div class="field">
+            <span class="field-label">정남방향 적용 예외 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="정남방향 적용 예외 해당 여부">
+              <label><input type="radio" name="cond_south_direction_exception" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_south_direction_exception" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_south_direction_exception" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_south_direction_exception" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">법 제61조제3항 각 호(택지개발지구·정비구역·공지 인접 등) 및 영 제86조제4·5항 고시 높이 기준 영역.</span>
+          </div>
+        </div>
+
+        <div class="cond-q" data-field="lighting_window_common_housing">
+          <div class="field">
+            <span class="field-label">공동주택 채광 기준 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="공동주택 채광 기준 해당 여부">
+              <label><input type="radio" name="cond_lighting_window_common_housing" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_lighting_window_common_housing" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_lighting_window_common_housing" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_lighting_window_common_housing" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">법 제61조제2항·영 제86조제3항(채광창 방향 거리, 두 동 이상 마주보기 거리).</span>
+          </div>
+        </div>
+
+        <div class="cond-q" data-field="open_land_adjacent">
+          <div class="field">
+            <span class="field-label">공지 인접 완화 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="공지 인접 완화 해당 여부">
+              <label><input type="radio" name="cond_open_land_adjacent" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_open_land_adjacent" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_open_land_adjacent" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_open_land_adjacent" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">영 제86조제6항(공원·도로·철도·하천·광장·공공공지·녹지·유수지·자동차전용도로·유원지, 너비 2m 이하 대지, 건축이 허용되지 아니하는 공지)·제7항.</span>
+          </div>
+        </div>
+
+        <div class="cond-q" data-field="road_zone_exception">
+          <div class="field">
+            <span class="field-label">구역·20m 이상 도로 예외 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="구역·20m 이상 도로 예외 해당 여부">
+              <label><input type="radio" name="cond_road_zone_exception" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_road_zone_exception" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_road_zone_exception" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_road_zone_exception" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">영 제86조제2항제2호 가~라 — 구역 안 대지 상호간 + 너비 20m 이상 도로에 접한 경우.</span>
+          </div>
+        </div>
+
+        <div class="cond-q" data-field="building_agreement_exception">
+          <div class="field">
+            <span class="field-label">건축협정구역 예외 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="건축협정구역 예외 해당 여부">
+              <label><input type="radio" name="cond_building_agreement_exception" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_building_agreement_exception" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_building_agreement_exception" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_building_agreement_exception" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">영 제86조제2항제3호 — 건축협정구역 안 대지 상호간(건축협정에 일정 거리 이상 이격 내용 포함).</span>
+          </div>
+        </div>
+
+        <div class="cond-q" data-field="district_unit_plan">
+          <div class="field">
+            <span class="field-label">지구단위계획·정비구역 특례 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="지구단위계획·정비구역 특례 해당 여부">
+              <label><input type="radio" name="cond_district_unit_plan" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_district_unit_plan" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_district_unit_plan" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_district_unit_plan" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">지구단위계획·정비구역의 완화·강화 기준은 v0.1 미반영 — 숫자 없이 별도 검토.</span>
+          </div>
+        </div>
+
+        <div class="cond-q" data-field="site_level_difference">
+          <div class="field">
+            <span class="field-label">대지 고저차·평균지반면 보정 해당 여부 <span class="req">필수</span></span>
+            <div class="segmented" role="radiogroup" aria-label="대지 고저차·평균지반면 보정 해당 여부">
+              <label><input type="radio" name="cond_site_level_difference" value="해당 없음"> 해당 없음</label>
+              <label><input type="radio" name="cond_site_level_difference" value="해당"> 해당</label>
+              <label><input type="radio" name="cond_site_level_difference" value="모름"> 모름(null)</label>
+            </div>
+            <span class="cond-note" id="note_site_level_difference" role="status" hidden>‘모름’ 선택 시 이 검산은 미확정으로 닫힙니다</span>
+            <span class="hint">영 제119조제1항제5호나목·제2항 — 대지·인접 대지 지표면 고저차 보정이 필요한 경우.</span>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <div class="action-row">
+      <button type="button" id="calcBtn" class="btn">검산 실행</button>
+      <span id="condPendingNote" class="cond-pending" role="status" hidden></span>
+    </div>
+  </section>
+
+  <!-- ================= 결과 ================= -->
+  <div id="resultArea">
+    <section id="resultCard" class="card section-card" data-status="" data-reason="">
+      <div class="section-head">
+        <span class="step-no">구간 2</span>
+        <h2>계산 결과 <span id="resultScopeTag" class="scope-tag">1차 참고</span></h2>
+        <span class="section-note" id="resultSubNote">서울특별시 기준 · 높이 구간별 최소 이격거리 대조 · 판정은 반올림 전 정확값</span>
+      </div>
+
+      <p class="stale-note" id="staleNote" role="status" hidden>입력이 바뀌었습니다 — 다시 계산 필요 (이전 결과 숫자는 비웠습니다)</p>
+
+      <div class="verdict-row">
+        <span class="badge" id="resultBadge" data-role="badge"></span>
+        <span class="reason-line" id="resultReason" role="status" hidden></span>
+      </div>
+
+      <div class="required-block">
+        <span class="required-label">최소 이격거리 d_min (표시)</span>
+        <span class="required-value" id="requiredDisplay">—</span>
+        <span class="required-exact" id="requiredExactNote" hidden></span>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-cell">
+          <span class="meta-label">적용 높이 구간</span>
+          <span class="meta-value" id="resultBand">—</span>
+        </div>
+        <div class="meta-cell">
+          <span class="meta-label">산정식</span>
+          <span class="meta-value" id="resultFormula">—</span>
+        </div>
+        <div class="meta-cell">
+          <span class="meta-label">입력 이격거리</span>
+          <span class="meta-value" id="resultSetback">—</span>
+        </div>
+        <div class="meta-cell">
+          <span class="meta-label">여유 / 부족</span>
+          <span class="margin-box" id="resultMargin"><span class="margin-val empty">—</span></span>
+        </div>
+        <div class="meta-cell">
+          <span class="meta-label">근거 조문</span>
+          <span class="article-text" id="resultArticle">—</span>
+        </div>
+      </div>
+
+      <div class="cond-summary" id="condSummary"></div>
+    </section>
+
+    <!-- 결과 카드 바로 아래 고정 각주 -->
+    <div class="rounding-note" id="roundingNote">판정은 반올림 전 값 기준이라, 표시값이 같아도 판정이 다를 수 있습니다</div>
+  </div>
+
+  <section class="card section-card">
+    <div class="section-head">
+      <span class="step-no">참고</span>
+      <h2>높이 구간별 기준 (확정 · 2026-12-18 law.go.kr 현행)</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="band-table">
+        <thead>
+          <tr><th>높이 구간</th><th>높이 조건</th><th>최소 이격거리</th><th>근거 조문</th></tr>
+        </thead>
+        <tbody id="bandTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="provenance-footer">
+    <div class="prov-spec" id="provSpec"></div>
+    <div>법령 버전: 건축법 [법률 제21880호, 2026. 8. 11. 일부개정, 2026. 11. 12. 시행] / 건축법 시행령 [대통령령 제36817호, 2026. 11. 10. 일부개정, 2026. 11. 12. 시행] / 서울특별시 건축 조례 [서울특별시조례 제10170호, 2026. 10. 1. 일부개정, 2026. 11. 12. 시행].</div>
+    <div>경계 문구: <span id="provScope"></span> · 이 화면은 1차 참고 검산이며 법령 최종 판단이 아닙니다.</div>
+  </div>
+  <p class="page-foot">정북방향 일조권 사선제한 1차 검산 v0.1 단일 HTML/JS 프로토타입 · 화면은 evaluateSunlight() 반환값만 렌더링합니다.<br>법령 최종 판단은 원문 확인과 담당 기관 검토가 필요합니다.</p>
+</main>
+
+<script>
+'use strict';
+
+/* =====================================================================
+ * 1. 상수 — engine.py와 1:1 (문구·상태·사유·오류 문자열 그대로)
+ * ===================================================================== */
+var SPEC_VERSION = '0.1';
+var SCOPE_NOTICE = '서울특별시 기준 · 1차 참고 검산 · 확정 아님';
+var TIMING_NOTICE = '2026. 11. 12. 이후 건축허가 신청·건축신고 기준 (종전 규정 적용 건 별도 확인)';
+var ROUNDING_NOTE = '판정은 반올림 전 값 기준이라, 표시값이 같아도 판정이 다를 수 있습니다';
+
+var STATUS_OK = '적합';
+var STATUS_SHORT = '미달';
+var STATUS_REVIEW = '별도 검토';
+var STATUS_UNDETERMINED = '미확정';
+var STATUS_INPUT_ERROR = '입력 오류';
+
+var REGION_SEOUL = '서울특별시';
+var ZONE_UNKNOWN_LABEL = '모름';
+var ZONE_RESIDENTIAL = [
+  '제1종전용주거지역', '제2종전용주거지역', '제1종일반주거지역', '제2종일반주거지역', '제3종일반주거지역'
+];
+var ZONE_OUT_OF_SCOPE = ['준주거지역', '상업지역', '공업지역', '녹지지역'];
+var NORTH_ZONE_RESIDENTIAL = '전용주거·일반주거지역';
+var NORTH_ZONE_OTHER = '그 외 용도지역';
+var COND_NA = '해당 없음';
+var COND_YES = '해당';
+
+var CONDITIONAL_FIELDS = [
+  'south_direction_exception',
+  'lighting_window_common_housing',
+  'open_land_adjacent',
+  'road_zone_exception',
+  'building_agreement_exception',
+  'district_unit_plan',
+  'site_level_difference',
+  'partial_height_difference'
+];
+/* 접기 묶음에 들어가는 예외 7종 (partial_height_difference는 높이 입력 옆) */
+var EXCEPTION_FIELDS = CONDITIONAL_FIELDS.slice(0, 7);
+
+var H1_M = '10';
+var H2_M = '17';
+var D1_M = '1.5';
+var D2_M = '5';
+
+var BANDS = {
+  LOW: {
+    label: '저층',
+    condition: '0 < h ≤ 10',
+    formula: '1.5m',
+    basis_articles: ['건축법 제61조제1항제1호', '서울특별시 건축 조례 제35조제1항제2호']
+  },
+  MID: {
+    label: '중층',
+    condition: '10 < h ≤ 17',
+    formula: '5m',
+    basis_articles: ['건축법 제61조제1항제2호', '서울특별시 건축 조례 제35조제1항제3호']
+  },
+  HIGH: {
+    label: '고층',
+    condition: 'h > 17',
+    formula: '높이 × 1/2',
+    basis_articles: ['건축법 제61조제1항제3호', '서울특별시 건축 조례 제35조제1항제4호']
+  }
+};
+
+var REASON_REGION_OUT_OF_SCOPE = '서울특별시 외 지역은 범위 밖';
+var REASON_ZONE_UNKNOWN = '용도지역 확인 필요';
+var REASON_ZONE_OUT_OF_SCOPE = '전용·일반주거지역 외 용도지역 — 건축법 제61조제1항 적용 대상 아님';
+var REASON_NORTH_ZONE_UNKNOWN = '정북방향 인접대지 용도지역 확인 필요';
+var REASON_NORTH_ZONE_OTHER = '영 제86조제2항제1호 — 건축물의 정북방향의 인접 대지가 전용주거지역이나 일반주거지역이 아닌 용도지역에 해당하는 경우';
+
+var ERR_ZONE_MISSING = '용도지역 미선택';
+var ERR_ZONE_INVALID = '용도지역 값 확인 불가';
+var ERR_NORTH_ZONE_MISSING = '정북방향 인접대지 용도지역 미선택';
+var ERR_NORTH_ZONE_INVALID = '정북방향 인접대지 용도지역 값 확인 불가';
+var ERR_HEIGHT_MISSING = '건축물 높이 미입력';
+var ERR_HEIGHT_NONPOS = '건축물 높이 0 이하';
+var ERR_HEIGHT_INVALID = '건축물 높이 값 확인 불가';
+var ERR_SETBACK_MISSING = '정북방향 이격거리 미입력';
+var ERR_SETBACK_NEG = '정북방향 이격거리 음수';
+var ERR_SETBACK_INVALID = '정북방향 이격거리 값 확인 불가';
+var ERR_CONDITIONAL_INVALID = '조건부 입력 값 확인 불가';
+
+var COND_YES_REASON = {
+  south_direction_exception: '법 제61조제3항 — 정남방향 적용 예외(1~8호 중 해당 호). 영 제86조제4항·제5항 고시 높이 기준',
+  lighting_window_common_housing: '법 제61조제2항·영 제86조제3항 — 공동주택 채광 기준(1호 채광창 방향 / 2호 두 동 이상 마주보기)',
+  open_land_adjacent: '영 제86조제6항 — 공원·도로·철도·하천·광장·공공공지·녹지·유수지·자동차전용도로·유원지(1호), 너비 2m 이하 대지·분할제한 이하 대지(2호), 건축이 허용되지 아니하는 공지(3호) / 제7항 공동주택 중심선',
+  road_zone_exception: '영 제86조제2항제2호 — 구역 안의 대지 상호간에 건축하는 건축물로서 너비 20미터 이상의 도로에 접한 경우(가~라 목 중 해당 구역)',
+  building_agreement_exception: '영 제86조제2항제3호 — 건축협정구역 안에서 대지 상호간에 건축하는 건축물(건축협정에 일정 거리 이상 이격 내용 포함)',
+  district_unit_plan: '지구단위계획·정비구역 특례(완화·강화 미반영)',
+  site_level_difference: '영 제119조제1항제5호나목·제2항 — 대지 고저차·평균지반면 보정 기준 적용 필요',
+  partial_height_difference: '건축물 각 부분의 높이 차등 — 단일 최고높이 기준 1차 검산으로 판정 불가(부분별 높이 기준 별도 산정 필요)'
+};
+
+var COND_UNKNOWN_REASON = {
+  south_direction_exception: '정남방향 적용 예외 여부 확인 필요',
+  lighting_window_common_housing: '공동주택 채광 기준 해당 여부 확인 필요',
+  open_land_adjacent: '공지 인접(공원·도로·하천 등) 여부 확인 필요',
+  road_zone_exception: '구역·20m 이상 도로 예외 해당 여부 확인 필요',
+  building_agreement_exception: '건축협정구역 예외 해당 여부 확인 필요',
+  district_unit_plan: '지구단위계획·정비구역 특례 해당 여부 확인 필요',
+  site_level_difference: '대지 고저차·평균지반면 보정 필요 여부 확인 필요',
+  partial_height_difference: '부분별 높이 차등 해당 여부 확인 필요'
+};
+
+var COND_MISSING_REASON = {
+  south_direction_exception: '정남방향 적용 예외 여부 미선택(필수 선택 누락)',
+  lighting_window_common_housing: '공동주택 채광 기준 해당 여부 미선택(필수 선택 누락)',
+  open_land_adjacent: '공지 인접 여부 미선택(필수 선택 누락)',
+  road_zone_exception: '구역·20m 도로 예외 여부 미선택(필수 선택 누락)',
+  building_agreement_exception: '건축협정구역 예외 여부 미선택(필수 선택 누락)',
+  district_unit_plan: '지구단위계획·정비구역 특례 여부 미선택(필수 선택 누락)',
+  site_level_difference: '대지 고저차·평균지반면 보정 여부 미선택(필수 선택 누락)',
+  partial_height_difference: '부분별 높이 차등 여부 미선택(필수 선택 누락)'
+};
+
+/* =====================================================================
+ * 2. 정확 10진 연산 — Python decimal.Decimal(prec=80) 동등 재현 (float 금지)
+ *    값 = { c: BigInt(부호 포함 계수), e: number(지수) } → c × 10^e
+ * ===================================================================== */
+var DEC_PREC = 80;
+
+function DecimalSyntaxError(message) { this.message = message; this.name = 'DecimalSyntaxError'; }
+DecimalSyntaxError.prototype = Object.create(Error.prototype);
+function FloatInputError(message) { this.message = message; this.name = 'FloatInputError'; }
+FloatInputError.prototype = Object.create(Error.prototype);
+
+function pow10(n) { return 10n ** BigInt(n); }
+
+/* Python Decimal.is_finite()가 아닌 토큰(NaN·Infinity)은 nonfinite로 표시해
+ * 엔진이 ‘값 확인 불가’(입력 오류)로 닫게 한다. */
+function parseDecString(raw) {
+  var s = String(raw).trim();
+  if (s === '') throw new DecimalSyntaxError('빈 값');
+  var cleaned = s.replace(/_/g, '');
+  if (/^[+-]?(inf|infinity|nan|snan)$/i.test(cleaned)) {
+    return { nonfinite: true, c: 0n, e: 0 };
+  }
+  var m = /^([+-])?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(cleaned);
+  if (!m) throw new DecimalSyntaxError('숫자 형식 아님: ' + raw);
+  var intPart = m[2] || '';
+  var fracPart = m[3] || '';
+  if (intPart === '' && fracPart === '') throw new DecimalSyntaxError('숫자 없음: ' + raw);
+  var exp = m[4] ? parseInt(m[4], 10) : 0;
+  if (!isFinite(exp) || Math.abs(exp) > 10000) throw new DecimalSyntaxError('지수 범위 초과: ' + raw);
+  var c = BigInt((intPart + fracPart) || '0');
+  if (m[1] === '-') c = -c;
+  var e = exp - fracPart.length;
+  if (Math.abs(e) > 20000) throw new DecimalSyntaxError('지수 범위 초과: ' + raw);
+  return { c: c, e: e, nonfinite: false };
+}
+
+function toDecimalInput(value, fieldName) {
+  if (typeof value === 'boolean') throw new FloatInputError(fieldName + ': 숫자로 변환할 수 없는 값');
+  if (typeof value === 'number') throw new FloatInputError(fieldName + ': float 사용 금지 — Decimal 문자열로 입력해야 한다');
+  if (typeof value === 'string') return parseDecString(value);
+  throw new FloatInputError(fieldName + ': 숫자로 변환할 수 없는 값');
+}
+
+var D_ZERO = { c: 0n, e: 0 };
+var D_ONE = { c: 1n, e: 0 };
+var D_TWO = { c: 2n, e: 0 };
+
+function roundCoeff(c, e, prec) {
+  if (c === 0n) return { c: 0n, e: e };
+  var neg = c < 0n;
+  var n = neg ? -c : c;
+  var s = n.toString();
+  if (s.length <= prec) return { c: c, e: e };
+  var drop = s.length - prec;
+  var keep = BigInt(s.slice(0, prec));
+  var rem = BigInt(s.slice(prec));
+  var half = 5n * pow10(drop - 1);
+  var q = keep;
+  if (rem > half || (rem === half && (keep % 2n === 1n))) q += 1n;
+  var ne = e + drop;
+  if (q.toString().length > prec) {
+    q = pow10(prec - 1);
+    ne += 1;
+  }
+  return { c: neg ? -q : q, e: ne };
+}
+
+function decAdd(x, y) {
+  var e = Math.min(x.e, y.e);
+  var cx = x.c * pow10(x.e - e);
+  var cy = y.c * pow10(y.e - e);
+  return roundCoeff(cx + cy, e, DEC_PREC);
+}
+
+function decSub(x, y) { return decAdd(x, { c: -y.c, e: y.e }); }
+
+function decMul(x, y) { return roundCoeff(x.c * y.c, x.e + y.e, DEC_PREC); }
+
+function decAbs(x) { return x.c < 0n ? { c: -x.c, e: x.e } : x; }
+
+function decCmp(x, y) {
+  var sa = x.c < 0n ? -1 : (x.c > 0n ? 1 : 0);
+  var sb = y.c < 0n ? -1 : (y.c > 0n ? 1 : 0);
+  if (sa !== sb) return sa < sb ? -1 : 1;
+  if (sa === 0) return 0;
+  var ca = x.c;
+  var cb = y.c;
+  if (x.e > y.e) ca = ca * pow10(x.e - y.e);
+  else if (y.e > x.e) cb = cb * pow10(y.e - x.e);
+  if (ca < cb) return -1;
+  if (ca > cb) return 1;
+  return 0;
+}
+
+/* 나눗셈: 유효숫자 DEC_PREC자리 ROUND_HALF_EVEN (Python Decimal 나눗셈과 동일) */
+function decDiv(x, y) {
+  if (y.c === 0n) throw new DecimalSyntaxError('0으로 나눔');
+  if (x.c === 0n) return { c: 0n, e: 0 };
+  var neg = (x.c < 0n) !== (y.c < 0n);
+  var a = x.c < 0n ? -x.c : x.c;
+  var b = y.c < 0n ? -y.c : y.c;
+  var da = a.toString().length;
+  var db = b.toString().length;
+  var diff = da - db;
+  var floorlog;
+  if (diff >= 0) floorlog = a < b * pow10(diff) ? diff - 1 : diff;
+  else floorlog = a * pow10(-diff) < b ? diff - 1 : diff;
+  var k = DEC_PREC - 1 - floorlog;
+  var N = a;
+  var D = b;
+  if (k >= 0) N = a * pow10(k); else D = b * pow10(-k);
+  var q = N / D;
+  var rem = N % D;
+  var twice = rem * 2n;
+  if (twice > D || (twice === D && (q % 2n === 1n))) q += 1n;
+  var e = (x.e - y.e) - k;
+  if (q.toString().length > DEC_PREC) { q /= 10n; e += 1; }
+  while (q !== 0n && q % 10n === 0n) { q /= 10n; e += 1; }
+  return { c: neg ? -q : q, e: e };
+}
+
+/* Python _fmt_exact: 지수 표기 없이, 소수점이 있으면 꼬리 0 제거 */
+function fmtExact(x) {
+  var c = x.c;
+  var e = x.e;
+  if (c === 0n) return '0';
+  var neg = c < 0n;
+  var s = (neg ? -c : c).toString();
+  var text;
+  if (e >= 0) {
+    text = s + '0'.repeat(e);
+  } else {
+    var k = -e;
+    if (s.length <= k) s = '0'.repeat(k - s.length + 1) + s;
+    text = s.slice(0, s.length - k) + '.' + s.slice(s.length - k);
+  }
+  if (text.indexOf('.') >= 0) text = text.replace(/0+$/, '').replace(/\.$/, '');
+  if (text === '' || text === '0') return '0';
+  return (neg ? '-' : '') + text;
+}
+
+function formatScaled100(q) {
+  var neg = q < 0n;
+  var a = neg ? -q : q;
+  var intPart = (a / 100n).toString();
+  var frac = (a % 100n).toString().padStart(2, '0');
+  return (neg && a !== 0n ? '-' : '') + intPart + '.' + frac;
+}
+
+/* 소수 둘째 자리 고정 표시 — mode: 'half_up'(ROUND_HALF_UP) | 'down'(ROUND_DOWN) */
+function quantize2(x, mode) {
+  var c = x.c;
+  var shift = x.e + 2;
+  var q;
+  if (shift >= 0) {
+    q = c * pow10(shift);
+  } else {
+    var k = -shift;
+    var neg = c < 0n;
+    var n = neg ? -c : c;
+    var denom = pow10(k);
+    var absq = n / denom;
+    var rem = n % denom;
+    if (mode === 'half_up' && rem * 2n >= denom) absq += 1n;
+    q = neg ? -absq : absq;
+  }
+  return formatScaled100(q);
+}
+
+/* =====================================================================
+ * 3. 계산 엔진 — engine.py evaluate() 1:1 이식
+ * ===================================================================== */
+var MISSING = { missing: true };
+
+function HAS(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+function _closedResult(status, reason, conditionalInputs) {
+  return {
+    spec_version: SPEC_VERSION,
+    scope_notice: SCOPE_NOTICE,
+    timing_notice: TIMING_NOTICE,
+    rounding_note: ROUNDING_NOTE,
+    status: status,
+    status_label: status + ' — ' + reason,
+    reason: reason,
+    band: null,
+    band_label: null,
+    formula: null,
+    basis_articles: null,
+    d_min_exact: null,
+    d_min_display: null,
+    margin_m: null,
+    margin_direction: null,
+    margin_display: null,
+    conditional_inputs: conditionalInputs
+  };
+}
+
+function _judgedResult(status, bandKey, dMin, margin, conditionalInputs) {
+  var band = BANDS[bandKey];
+  var direction = decCmp(margin, D_ZERO) < 0 ? '부족' : '여유';
+  return {
+    spec_version: SPEC_VERSION,
+    scope_notice: SCOPE_NOTICE,
+    timing_notice: TIMING_NOTICE,
+    rounding_note: ROUNDING_NOTE,
+    status: status,
+    status_label: status,
+    reason: null,
+    band: bandKey,
+    band_label: band.label,
+    formula: band.formula,
+    basis_articles: band.basis_articles.slice(),
+    d_min_exact: fmtExact(dMin),
+    d_min_display: quantize2(dMin, 'half_up') + 'm',
+    margin_m: fmtExact(margin),
+    margin_direction: direction,
+    margin_display: quantize2(decAbs(margin), 'down') + 'm',
+    conditional_inputs: conditionalInputs
+  };
+}
+
+function _condEntry(state, value, reason) {
+  return { applicable: true, state: state, value: value, reason: reason };
+}
+
+function evaluateSunlight(caseInput) {
+  if (caseInput === null || typeof caseInput !== 'object' || Array.isArray(caseInput)) {
+    throw new Error('입력은 dict여야 한다');
+  }
+
+  var errors = [];
+  var undetermined = [];
+  var review = [];
+
+  /* ---------------- region (서울특별시 고정) ---------------- */
+  var regionRaw = HAS(caseInput, 'region') ? caseInput.region : REGION_SEOUL;
+  if (!(regionRaw === null || regionRaw === '' || regionRaw === REGION_SEOUL)) {
+    undetermined.push(REASON_REGION_OUT_OF_SCOPE);
+  }
+
+  /* ---------------- 용도지역 ---------------- */
+  var zoneRaw = HAS(caseInput, 'zone_type') ? caseInput.zone_type : MISSING;
+  if (zoneRaw === MISSING) {
+    errors.push(ERR_ZONE_MISSING);
+  } else if (zoneRaw === null || zoneRaw === ZONE_UNKNOWN_LABEL) {
+    undetermined.push(REASON_ZONE_UNKNOWN);
+  } else if (typeof zoneRaw === 'string' && ZONE_RESIDENTIAL.indexOf(zoneRaw.trim()) >= 0) {
+    /* 적용 대상 */
+  } else if (typeof zoneRaw === 'string' && ZONE_OUT_OF_SCOPE.indexOf(zoneRaw.trim()) >= 0) {
+    review.push(REASON_ZONE_OUT_OF_SCOPE);
+  } else {
+    errors.push(ERR_ZONE_INVALID);
+  }
+
+  /* ---------------- 정북방향 인접대지 용도지역 ---------------- */
+  var northRaw = HAS(caseInput, 'north_adjacent_zone') ? caseInput.north_adjacent_zone : MISSING;
+  if (northRaw === MISSING) {
+    errors.push(ERR_NORTH_ZONE_MISSING);
+  } else if (northRaw === null || northRaw === ZONE_UNKNOWN_LABEL) {
+    undetermined.push(REASON_NORTH_ZONE_UNKNOWN);
+  } else if (northRaw === NORTH_ZONE_RESIDENTIAL) {
+    /* 적용 */
+  } else if (northRaw === NORTH_ZONE_OTHER) {
+    review.push(REASON_NORTH_ZONE_OTHER);
+  } else {
+    errors.push(ERR_NORTH_ZONE_INVALID);
+  }
+
+  /* ---------------- 건축물 높이 ---------------- */
+  var heightRaw = HAS(caseInput, 'building_height_m') ? caseInput.building_height_m : MISSING;
+  var height = null;
+  if (heightRaw === MISSING || heightRaw === null) {
+    errors.push(ERR_HEIGHT_MISSING);
+  } else {
+    var parsedHeight = null;
+    var parsedHeightOk = false;
+    try {
+      parsedHeight = toDecimalInput(heightRaw, 'building_height_m');
+      parsedHeightOk = true;
+    } catch (e) {
+      if (e instanceof FloatInputError) throw e;
+      errors.push(ERR_HEIGHT_INVALID);
+    }
+    if (parsedHeightOk) {
+      if (parsedHeight.nonfinite) {
+        errors.push(ERR_HEIGHT_INVALID);
+      } else if (decCmp(parsedHeight, D_ZERO) <= 0) {
+        errors.push(ERR_HEIGHT_NONPOS);
+      } else {
+        height = parsedHeight;
+      }
+    }
+  }
+
+  /* ---------------- 정북방향 이격거리 (0은 유효 입력) ---------------- */
+  var setbackRaw = HAS(caseInput, 'north_setback_m') ? caseInput.north_setback_m : MISSING;
+  var setback = null;
+  if (setbackRaw === MISSING || setbackRaw === null) {
+    errors.push(ERR_SETBACK_MISSING);
+  } else {
+    var parsedSetback = null;
+    var parsedSetbackOk = false;
+    try {
+      parsedSetback = toDecimalInput(setbackRaw, 'north_setback_m');
+      parsedSetbackOk = true;
+    } catch (e2) {
+      if (e2 instanceof FloatInputError) throw e2;
+      errors.push(ERR_SETBACK_INVALID);
+    }
+    if (parsedSetbackOk) {
+      if (parsedSetback.nonfinite) {
+        errors.push(ERR_SETBACK_INVALID);
+      } else if (decCmp(parsedSetback, D_ZERO) < 0) {
+        errors.push(ERR_SETBACK_NEG);
+      } else {
+        setback = parsedSetback;
+      }
+    }
+  }
+
+  /* ---------------- 조건부 입력 8종 (모든 검산 필수 선택·기본값 없음) ---------------- */
+  var conditionalInputs = {};
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    var field = CONDITIONAL_FIELDS[i];
+    var raw = HAS(caseInput, field) ? caseInput[field] : MISSING;
+    if (raw === MISSING) {
+      conditionalInputs[field] = _condEntry('missing', null, null);
+      errors.push(COND_MISSING_REASON[field]);
+    } else if (raw === null || raw === ZONE_UNKNOWN_LABEL) {
+      conditionalInputs[field] = _condEntry('unknown', null, COND_UNKNOWN_REASON[field]);
+      undetermined.push(COND_UNKNOWN_REASON[field]);
+    } else if (raw === COND_NA) {
+      conditionalInputs[field] = _condEntry('selected', COND_NA, null);
+    } else if (raw === COND_YES) {
+      conditionalInputs[field] = _condEntry('selected', COND_YES, COND_YES_REASON[field]);
+      review.push(COND_YES_REASON[field]);
+    } else {
+      conditionalInputs[field] = _condEntry('missing', null, null);
+      errors.push(ERR_CONDITIONAL_INVALID);
+    }
+  }
+
+  /* ---------------- 상태 우선순위: 입력 오류 > 미확정 > 별도 검토 > 비교 ---------------- */
+  if (errors.length > 0) return _closedResult(STATUS_INPUT_ERROR, errors[0], conditionalInputs);
+  if (undetermined.length > 0) return _closedResult(STATUS_UNDETERMINED, undetermined[0], conditionalInputs);
+  if (review.length > 0) return _closedResult(STATUS_REVIEW, review[0], conditionalInputs);
+
+  /* ---------------- 높이 구간 매핑 → d_min → 비교 (정확 연산) ---------------- */
+  var bandKey;
+  var dMin;
+  var h1 = parseDecString(H1_M);
+  var h2 = parseDecString(H2_M);
+  if (decCmp(height, h1) <= 0) {
+    bandKey = 'LOW';
+    dMin = parseDecString(D1_M);
+  } else if (decCmp(height, h2) <= 0) {
+    bandKey = 'MID';
+    dMin = parseDecString(D2_M);
+  } else {
+    bandKey = 'HIGH';
+    dMin = decDiv(decMul(height, D_ONE), D_TWO);
+  }
+  var margin = decSub(setback, dMin);
+  var isOk = decCmp(setback, dMin) >= 0;
+
+  var status = isOk ? STATUS_OK : STATUS_SHORT;
+  return _judgedResult(status, bandKey, dMin, margin, conditionalInputs);
+}
+
+/* =====================================================================
+ * 4. 픽스처 프리셋 — build_presets.py가 fixtures_v0.1.json에서 주입
+ * ===================================================================== */
+/* __PRESETS_START__ */
+var PRESETS = [{"case_id":"OK_Z01","group":"normal","group_label":"정상 5 (세 높이 구간 · 5종 용도지역)","description":"제1종전용주거지역 · 저층(8m) · 이격 2m → d_min 1.5m, 적합","input":{"region":"서울특별시","zone_type":"제1종전용주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"8","north_setback_m":"2","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"OK_Z02","group":"normal","group_label":"정상 5 (세 높이 구간 · 5종 용도지역)","description":"제2종전용주거지역 · 중층(12m) · 이격 5.5m → d_min 5m, 적합","input":{"region":"서울특별시","zone_type":"제2종전용주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"OK_Z03","group":"normal","group_label":"정상 5 (세 높이 구간 · 5종 용도지역)","description":"제1종일반주거지역 · 고층(20m) · 이격 10.5m → d_min 10m, 적합","input":{"region":"서울특별시","zone_type":"제1종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"20","north_setback_m":"10.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"OK_Z04","group":"normal","group_label":"정상 5 (세 높이 구간 · 5종 용도지역)","description":"제2종일반주거지역 · 저층(6m) · 이격 1.8m → d_min 1.5m, 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"6","north_setback_m":"1.8","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"OK_Z05","group":"normal","group_label":"정상 5 (세 높이 구간 · 5종 용도지역)","description":"제3종일반주거지역 · 중층(15m) · 이격 5.2m → d_min 5m, 적합","input":{"region":"서울특별시","zone_type":"제3종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"15","north_setback_m":"5.2","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HBND_H1_BELOW","group":"height_boundary","group_label":"높이 구간 경계 6 (ε_h=0.001m)","description":"높이 9.999m(10m 바로 아래) → 저층 1.5m, 이격 1.5m 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"9.999","north_setback_m":"1.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HBND_H1_EXACT","group":"height_boundary","group_label":"높이 구간 경계 6 (ε_h=0.001m)","description":"높이 10m 정확히 → 저층 1.5m(이하 포함), 이격 1.5m 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"10","north_setback_m":"1.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HBND_H1_PLUS","group":"height_boundary","group_label":"높이 구간 경계 6 (ε_h=0.001m)","description":"높이 10.001m(10m 바로 위) → 중층 5m 불연속, 이격 5m 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"10.001","north_setback_m":"5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HBND_H2_BELOW","group":"height_boundary","group_label":"높이 구간 경계 6 (ε_h=0.001m)","description":"높이 16.999m(17m 바로 아래) → 중층 5m, 이격 5m 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"16.999","north_setback_m":"5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HBND_H2_EXACT","group":"height_boundary","group_label":"높이 구간 경계 6 (ε_h=0.001m)","description":"높이 17m 정확히 → 중층 5m(이하 포함), 이격 5m 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17","north_setback_m":"5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HBND_H2_PLUS","group":"height_boundary","group_label":"높이 구간 경계 6 (ε_h=0.001m)","description":"높이 17.001m(17m 바로 위) → 고층 d_min 8.5005m 불연속, 이격 8.5005m 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.001","north_setback_m":"8.5005","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_LOW_MINUS","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"저층 d_min 1.5m − 0.001m = 1.499m → 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"8","north_setback_m":"1.499","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_LOW_EXACT","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"저층 d_min 1.5m 정확히 → 적합(이상 포함)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"8","north_setback_m":"1.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_LOW_PLUS","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"저층 d_min 1.5m + 0.001m = 1.501m → 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"8","north_setback_m":"1.501","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_MID_MINUS","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"중층 d_min 5m − 0.001m = 4.999m → 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"4.999","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_MID_EXACT","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"중층 d_min 5m 정확히 → 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_MID_PLUS","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"중층 d_min 5m + 0.001m = 5.001m → 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.001","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_HIGH_MINUS","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"고층 17.01m → d_min 8.505m − 0.001m = 8.504m → 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.01","north_setback_m":"8.504","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_HIGH_EXACT","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"고층 17.01m → d_min 8.505m 정확히 → 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.01","north_setback_m":"8.505","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_HIGH_PLUS","group":"distance_boundary","group_label":"이격거리 경계 9 (ε_d=0.001m)","description":"고층 17.01m → d_min 8.505m + 0.001m = 8.506m → 적합","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.01","north_setback_m":"8.506","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"BND_ZERO_SETBACK","group":"special","group_label":"특수 3 (이격 0 · 고층 연속성 · 저층 자동 제외 없음)","description":"north_setback_m = 0(경계선상 유효 입력) · 저층 → 이격 0 < 1.5 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"8","north_setback_m":"0","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"RND_UNDER","group":"rounding_boundary","group_label":"반올림 경계 2 (표시 같고 판정 다름)","description":"높이 17.001m → d_min_exact 8.5005m(표시 8.50m), 이격 8.50m → 정확 비교 미달·부족 표시 0.00m","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.001","north_setback_m":"8.50","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"RND_OVER","group":"rounding_boundary","group_label":"반올림 경계 2 (표시 같고 판정 다름)","description":"높이 17.001m → d_min_exact 8.5005m(표시 8.50m), 이격 8.501m → 정확 비교 적합·여유 표시 0.00m","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.001","north_setback_m":"8.501","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"HIGH_CONTINUITY_17_01","group":"special","group_label":"특수 3 (이격 0 · 고층 연속성 · 저층 자동 제외 없음)","description":"고층 연속성 표본 — 17.01m → d_min 8.505m(≥ 중층 5m), max 보정 없음. 이격 8.5m → 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"17.01","north_setback_m":"8.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"LOW_RISE_NO_AUTO_EXEMPT","group":"special","group_label":"특수 3 (이격 0 · 고층 연속성 · 저층 자동 제외 없음)","description":"저층(높이 6.5m, 8m 이하) + 이격 1.0m → 조례 위임 조항 [확인 불가], v0.1 자동 제외 없음 → 1.5m 기준 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"6.5","north_setback_m":"1.0","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_01_NON_RESIDENTIAL_ZONE","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"zone_type=상업지역 → 별도 검토(적용 대상 아님), 숫자 null","input":{"region":"서울특별시","zone_type":"상업지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_02_ZONE_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"zone_type=모름(null) → 미확정, 숫자 null","input":{"region":"서울특별시","zone_type":null,"north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_03_ZERO_HEIGHT","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"building_height_m=0 → 입력 오류(건축물 높이 0 이하)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"0","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_04_NEG_HEIGHT","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"building_height_m=-3 → 입력 오류(건축물 높이 0 이하)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"-3","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_05_MISSING_HEIGHT","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"building_height_m 키 누락 → 입력 오류(건축물 높이 미입력)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_06_NEG_SETBACK","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_setback_m=-0.1 → 입력 오류(정북방향 이격거리 음수) — 0은 유효 입력","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"-0.1","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_07_MISSING_SETBACK","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_setback_m 키 누락 → 입력 오류(정북방향 이격거리 미입력)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_08_SOUTH_DIRECTION_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"south_direction_exception=해당 → 별도 검토(법 제61조제3항 정남방향 예외)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_09_LIGHTING_WINDOW_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"lighting_window_common_housing=해당 → 별도 검토(공동주택 채광 기준)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_10_OPEN_LAND_ADJACENT_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"open_land_adjacent=해당 → 별도 검토(영 제86조제6·7항 공지 인접)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_11_DUP_PLAN_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"district_unit_plan=해당 → 별도 검토(지구단위계획·정비구역 특례)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_12_SITE_LEVEL_DIFF_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"site_level_difference=해당 → 별도 검토(영 제119조 고저차 평균지반면)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당","partial_height_difference":"해당 없음"}},{"case_id":"NEG_13_ROAD_ZONE_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"road_zone_exception=해당 → 별도 검토(영 제86조제2항제2호 구역·20m 도로)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_14_AGREEMENT_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"building_agreement_exception=해당 → 별도 검토(영 제86조제2항제3호 건축협정구역)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_15_PARTIAL_HEIGHT_YES","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"partial_height_difference=해당 → 별도 검토(부분별 높이 차등)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당"}},{"case_id":"NEG_16_SOUTH_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"south_direction_exception=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":null,"lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_17_LIGHTING_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"lighting_window_common_housing=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":null,"open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_18_OPENLAND_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"open_land_adjacent=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":null,"road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_19_DUP_PLAN_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"district_unit_plan=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":null,"site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_20_LEVEL_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"site_level_difference=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":null,"partial_height_difference":"해당 없음"}},{"case_id":"NEG_21_ROAD_ZONE_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"road_zone_exception=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":null,"building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_22_AGREEMENT_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"building_agreement_exception=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":null,"district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_23_PARTIAL_HEIGHT_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"partial_height_difference=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":null}},{"case_id":"NEG_24_CONDITIONAL_MISSING","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"조건부 8종 중 road_zone_exception 키 누락 → 입력 오류(필수 선택 누락)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_25_NORTH_ZONE_OTHER","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_adjacent_zone=그 외 용도지역 → 별도 검토(영 제86조제2항제1호)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"그 외 용도지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_26_NORTH_ZONE_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_adjacent_zone=모름(null) → 미확정","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":null,"building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_27_PRIORITY_INPUT_OVER_REVIEW","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"building_height_m=0 + district_unit_plan=해당 → 입력 오류(입력 오류 > 별도 검토)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"0","north_setback_m":"5.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_28_PRIORITY_UNKNOWN_OVER_REVIEW","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"zone_type=모름(null) + south_direction_exception=해당 → 미확정(미확정 > 별도 검토)","input":{"region":"서울특별시","zone_type":null,"north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"5.5","south_direction_exception":"해당","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_29_BOUNDARY_MISS","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_setback_m = d_min − 0.001(중층 15m, 4.999m) → 경계 바로 아래 미달","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"15","north_setback_m":"4.999","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_30_HIGH_AS_LOW","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"고층 20m(d_min 10m)인데 저층 기준 이격 1.5m → 미달(구간 오적용 방지)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"20","north_setback_m":"1.5","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_31_ZERO_SETBACK_UNDER_REVIEW","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_setback_m=0 + district_unit_plan=해당 → 별도 검토(0 유효 입력 + 별도 검토 우선)","input":{"region":"서울특별시","zone_type":"제2종일반주거지역","north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"0","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}},{"case_id":"NEG_32_ZERO_SETBACK_UNDER_UNKNOWN","group":"negative","group_label":"음성·미확정·우선순위 32 (NEG_01~NEG_32)","description":"north_setback_m=0 + zone_type=모름(null) → 미확정(0 유효 입력 + 미확정 우선)","input":{"region":"서울특별시","zone_type":null,"north_adjacent_zone":"전용주거·일반주거지역","building_height_m":"12","north_setback_m":"0","south_direction_exception":"해당 없음","lighting_window_common_housing":"해당 없음","open_land_adjacent":"해당 없음","road_zone_exception":"해당 없음","building_agreement_exception":"해당 없음","district_unit_plan":"해당 없음","site_level_difference":"해당 없음","partial_height_difference":"해당 없음"}}];
+/* __PRESETS_END__ */
+
+var QUICK_CASE_IDS = [
+  'OK_Z03',
+  'RND_UNDER',
+  'RND_OVER',
+  'NEG_24_CONDITIONAL_MISSING',
+  'LOW_RISE_NO_AUTO_EXEMPT',
+  'NEG_16_SOUTH_UNKNOWN'
+];
+
+var COND_FIELD_LABELS = {
+  south_direction_exception: '정남방향 예외',
+  lighting_window_common_housing: '공동주택 채광',
+  open_land_adjacent: '공지 인접',
+  road_zone_exception: '구역·20m 도로',
+  building_agreement_exception: '건축협정구역',
+  district_unit_plan: '지구단위계획',
+  site_level_difference: '대지 고저차',
+  partial_height_difference: '부분별 높이'
+};
+
+var STATUS_CLASS = {
+  '적합': 'status-ok',
+  '미달': 'status-short',
+  '별도 검토': 'status-review',
+  '미확정': 'status-undetermined',
+  '입력 오류': 'status-error'
+};
+
+/* =====================================================================
+ * 5. 화면 동작
+ * ===================================================================== */
+function $(sel) { return document.querySelector(sel); }
+
+var _applyingPreset = false;
+var _stale = true;
+
+function checkedValue(field) {
+  var el = document.querySelector('input[name="cond_' + field + '"]:checked');
+  return el ? el.value : null;
+}
+
+function pendingConditionalCount() {
+  var count = 0;
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    if (checkedValue(CONDITIONAL_FIELDS[i]) === null) count += 1;
+  }
+  return count;
+}
+
+function updateCondNotes() {
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    var field = CONDITIONAL_FIELDS[i];
+    var note = document.getElementById('note_' + field);
+    if (!note) continue;
+    note.hidden = checkedValue(field) !== '모름';
+  }
+}
+
+function updateCondUI() {
+  var pending = pendingConditionalCount();
+  var groupSummary = $('#condGroupSummary');
+  if (pending > 0) {
+    groupSummary.textContent = '조건부 8개 중 ' + pending + '개 미선택';
+    groupSummary.classList.remove('done');
+  } else {
+    groupSummary.textContent = '조건부 8개 중 8개 선택 완료';
+    groupSummary.classList.add('done');
+  }
+  var inline = $('#condPendingNote');
+  if (pending > 0) {
+    inline.hidden = false;
+    inline.textContent = '조건부 ' + pending + '개 미선택 — 이대로 검산하면 입력 오류(필수 선택 누락)로 닫힙니다';
+  } else {
+    inline.hidden = true;
+    inline.textContent = '';
+  }
+  updateCondNotes();
+}
+
+function updateSummary() {
+  var chips = $('#summaryChips');
+  chips.innerHTML = '';
+  function add(text, cls) {
+    var span = document.createElement('span');
+    span.className = 'chip' + (cls ? ' ' + cls : '');
+    span.textContent = text;
+    chips.appendChild(span);
+  }
+  var zoneSel = $('#zoneType');
+  add(zoneSel.value === '' ? '용도지역 미선택' : ('용도지역 ' + zoneSel.value), zoneSel.value === '' ? 'warn' : '');
+  var northSel = $('#northZone');
+  add(northSel.value === '' ? '정북 인접대지 미선택' : ('정북 인접 ' + northSel.value), northSel.value === '' ? 'warn' : '');
+  add('높이 ' + ($('#height').value.trim() || '미입력') + 'm');
+  add('이격 ' + ($('#setback').value.trim() || '미입력') + 'm');
+  var pending = pendingConditionalCount();
+  add(pending > 0 ? ('조건부 ' + pending + '개 미선택') : '조건부 8개 선택 완료', pending > 0 ? 'warn' : 'ok');
+}
+
+function readInput() {
+  var input = { region: REGION_SEOUL };
+  var zoneVal = $('#zoneType').value;
+  if (zoneVal !== '') input.zone_type = zoneVal === '모름' ? null : zoneVal;
+  var northVal = $('#northZone').value;
+  if (northVal !== '') input.north_adjacent_zone = northVal === '모름' ? null : northVal;
+  var heightVal = $('#height').value;
+  if (heightVal.trim() !== '') input.building_height_m = heightVal;
+  var setbackVal = $('#setback').value;
+  if (setbackVal.trim() !== '') input.north_setback_m = setbackVal;
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    var field = CONDITIONAL_FIELDS[i];
+    var val = checkedValue(field);
+    if (val !== null) input[field] = val === '모름' ? null : val;
+  }
+  return input;
+}
+
+function setRadios(field, value) {
+  var target = value === null ? '모름' : value;
+  var nodes = document.querySelectorAll('input[name="cond_' + field + '"]');
+  for (var i = 0; i < nodes.length; i++) {
+    nodes[i].checked = (nodes[i].value === target);
+  }
+}
+
+function applyInput(inp) {
+  var zoneVal = '';
+  if (HAS(inp, 'zone_type')) {
+    var z = inp.zone_type;
+    if (z === null || z === '모름' || z === '') zoneVal = '모름';
+    else zoneVal = z;
+  }
+  $('#zoneType').value = zoneVal;
+
+  var northVal = '';
+  if (HAS(inp, 'north_adjacent_zone')) {
+    var n = inp.north_adjacent_zone;
+    if (n === null || n === '모름' || n === '') northVal = '모름';
+    else northVal = n;
+  }
+  $('#northZone').value = northVal;
+
+  $('#height').value = (HAS(inp, 'building_height_m') && inp.building_height_m !== null) ? String(inp.building_height_m) : '';
+  $('#setback').value = (HAS(inp, 'north_setback_m') && inp.north_setback_m !== null) ? String(inp.north_setback_m) : '';
+
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    var field = CONDITIONAL_FIELDS[i];
+    var target = HAS(inp, field) ? inp[field] : null;
+    if (!HAS(inp, field)) {
+      var nodesClear = document.querySelectorAll('input[name="cond_' + field + '"]');
+      for (var k = 0; k < nodesClear.length; k++) nodesClear[k].checked = false;
+      continue;
+    }
+    setRadios(field, target);
+  }
+}
+
+function setValueText(el, text, empty) {
+  el.textContent = text;
+  if (empty) el.classList.add('empty'); else el.classList.remove('empty');
+}
+
+function renderStale() {
+  var card = $('#resultCard');
+  card.dataset.status = 'stale';
+  card.dataset.reason = '';
+  var badge = $('#resultBadge');
+  badge.className = 'badge status-stale';
+  badge.textContent = '다시 계산 필요';
+  var reasonEl = $('#resultReason');
+  reasonEl.hidden = true;
+  reasonEl.textContent = '';
+  setValueText($('#requiredDisplay'), '—', true);
+  var exact = $('#requiredExactNote');
+  exact.hidden = true;
+  exact.textContent = '';
+  setValueText($('#resultBand'), '—', true);
+  setValueText($('#resultFormula'), '—', true);
+  setValueText($('#resultSetback'), $('#setback').value.trim() ? ($('#setback').value.trim() + 'm') : '—', !$('#setback').value.trim());
+  var marginEl = $('#resultMargin');
+  marginEl.innerHTML = '';
+  var dash = document.createElement('span');
+  dash.className = 'margin-val empty';
+  dash.textContent = '—';
+  marginEl.appendChild(dash);
+  setValueText($('#resultArticle'), '—', true);
+  $('#condSummary').innerHTML = '';
+  $('#staleNote').hidden = false;
+  $('#roundingNote').textContent = ROUNDING_NOTE;
+}
+
+function renderResult(res) {
+  var card = $('#resultCard');
+  card.dataset.status = res.status;
+  card.dataset.reason = res.reason || '';
+  $('#staleNote').hidden = true;
+
+  var badge = $('#resultBadge');
+  badge.className = 'badge ' + (STATUS_CLASS[res.status] || '');
+  badge.textContent = res.status;                       /* 배지 텍스트 항상 노출 */
+
+  var reasonEl = $('#resultReason');
+  reasonEl.hidden = !res.reason;
+  reasonEl.textContent = res.reason ? ('사유: ' + res.reason) : '';
+
+  setValueText($('#requiredDisplay'), res.d_min_display || '—', !res.d_min_display);
+  var exact = $('#requiredExactNote');
+  if (res.d_min_exact) {
+    exact.hidden = false;
+    exact.innerHTML = '판정은 반올림 전 정확값 <b>' + shortExact(res.d_min_exact) + 'm</b> 기준';
+  } else {
+    exact.hidden = true;
+    exact.textContent = '';
+  }
+
+  setValueText($('#resultBand'), res.band_label || '—', !res.band_label);
+  setValueText($('#resultFormula'), res.formula || '—', !res.formula);
+  var setbackVal = $('#setback').value.trim();
+  setValueText($('#resultSetback'), setbackVal ? (setbackVal + 'm') : '—', !setbackVal);
+
+  var marginEl = $('#resultMargin');
+  marginEl.innerHTML = '';
+  if (res.margin_direction) {
+    var dirEl = document.createElement('span');
+    dirEl.className = 'margin-dir ' + (res.margin_direction === '부족' ? 'over' : 'ok');
+    dirEl.textContent = res.margin_direction;
+    var valEl = document.createElement('span');
+    valEl.className = 'margin-val';
+    valEl.textContent = res.margin_display;
+    marginEl.appendChild(dirEl);
+    marginEl.appendChild(valEl);
+  } else {
+    var dash = document.createElement('span');
+    dash.className = 'margin-val empty';
+    dash.textContent = '—';
+    marginEl.appendChild(dash);
+  }
+
+  setValueText($('#resultArticle'), res.basis_articles ? res.basis_articles.join(' · ') : '—', !res.basis_articles);
+
+  var condSummary = $('#condSummary');
+  condSummary.innerHTML = '';
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    var field = CONDITIONAL_FIELDS[i];
+    var info = res.conditional_inputs[field];
+    var chip = document.createElement('span');
+    chip.className = 'cond-chip ' + info.state + (info.value === COND_YES ? ' selected-yes' : '');
+    chip.dataset.field = field;
+    chip.dataset.state = info.state;
+    var label = COND_FIELD_LABELS[field] + ': ';
+    if (info.state === 'selected') label += info.value;
+    else if (info.state === 'unknown') label += '모름(null)';
+    else label += '미선택';
+    chip.textContent = label;
+    condSummary.appendChild(chip);
+  }
+
+  $('#roundingNote').textContent = res.rounding_note;
+}
+
+function shortExact(text) {
+  if (text === null || text === undefined) return '';
+  return text.length > 30 ? text.slice(0, 30) + '…' : text;
+}
+
+function compute() {
+  var input = readInput();
+  var res = null;
+  try {
+    res = evaluateSunlight(input);
+  } catch (e) {
+    res = null;
+    if (window.console && console.error) console.error(e);
+  }
+  _stale = false;
+  window.__slInput = input;
+  window.__slResult = res;
+  window.__slStale = false;
+  updateSummary();
+  updateCondUI();
+  if (res) renderResult(res);
+}
+
+function markStale() {
+  if (_applyingPreset) return;
+  _stale = true;
+  window.__slStale = true;
+  window.__slInput = readInput();
+  window.__slResult = null;
+  updateSummary();
+  updateCondUI();
+  renderStale();
+}
+
+/* ---------- 프리셋 ---------- */
+function findPresetIndex(caseId) {
+  for (var i = 0; i < PRESETS.length; i++) {
+    if (PRESETS[i].case_id === caseId) return i;
+  }
+  return -1;
+}
+
+function applyPreset(index) {
+  var preset = PRESETS[index];
+  if (!preset) return;
+  _applyingPreset = true;
+  window.__slPresetIndex = index;
+  window.__slCaseId = preset.case_id;
+  applyInput(preset.input);
+  $('#presetSelect').value = String(index);
+  var buttons = document.querySelectorAll('#presetButtons button');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].classList.toggle('active', buttons[i].dataset.caseId === preset.case_id);
+  }
+  updateCondUI();
+  _applyingPreset = false;
+  compute();
+}
+
+function renderPresets() {
+  var select = $('#presetSelect');
+  select.innerHTML = '';
+  var groups = [];
+  var byGroup = {};
+  PRESETS.forEach(function (p, i) {
+    if (!byGroup[p.group]) {
+      byGroup[p.group] = { label: p.group_label, items: [] };
+      groups.push(p.group);
+    }
+    byGroup[p.group].items.push({ preset: p, index: i });
+  });
+  groups.forEach(function (g) {
+    var og = document.createElement('optgroup');
+    og.label = byGroup[g].label;
+    byGroup[g].items.forEach(function (entry) {
+      var opt = document.createElement('option');
+      opt.value = String(entry.index);
+      opt.textContent = entry.preset.case_id + ' — ' + entry.preset.description;
+      og.appendChild(opt);
+    });
+    select.appendChild(og);
+  });
+  select.addEventListener('change', function () { applyPreset(Number(select.value)); });
+
+  var quick = $('#presetButtons');
+  quick.innerHTML = '';
+  QUICK_CASE_IDS.forEach(function (caseId) {
+    var idx = findPresetIndex(caseId);
+    if (idx < 0) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.caseId = caseId;
+    btn.textContent = caseId;
+    btn.addEventListener('click', function () { applyPreset(idx); });
+    quick.appendChild(btn);
+  });
+}
+
+function renderBandTable() {
+  var tbody = $('#bandTableBody');
+  tbody.innerHTML = '';
+  ['LOW', 'MID', 'HIGH'].forEach(function (key) {
+    var band = BANDS[key];
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + band.label + '</td><td>' + band.condition + '</td><td><b>' + band.formula + '</b></td><td>' + band.basis_articles.join(' / ') + '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function renderFooter() {
+  $('#provSpec').textContent = 'spec v' + SPEC_VERSION + ' · 기준 확인일 2026-12-18 · 픽스처 57케이스(정상 5 · 높이 경계 6 · 이격 경계 9 · 반올림 경계 2 · 특수 3 · 음성 32)';
+  $('#provScope').textContent = SCOPE_NOTICE;
+  $('#topBannerScope').textContent = SCOPE_NOTICE;
+  $('#topBannerTiming').textContent = TIMING_NOTICE;
+  $('#roundingNote').textContent = ROUNDING_NOTE;
+  $('#resultScopeTag').textContent = '1차 참고';
+}
+
+/* ---------- 초기화 ---------- */
+function init() {
+  $('#zoneType').addEventListener('change', markStale);
+  $('#northZone').addEventListener('change', markStale);
+  $('#height').addEventListener('input', markStale);
+  $('#setback').addEventListener('input', markStale);
+  for (var i = 0; i < CONDITIONAL_FIELDS.length; i++) {
+    var nodes = document.querySelectorAll('input[name="cond_' + CONDITIONAL_FIELDS[i] + '"]');
+    for (var k = 0; k < nodes.length; k++) {
+      nodes[k].addEventListener('change', markStale);
+    }
+  }
+  $('#calcBtn').addEventListener('click', compute);
+
+  renderPresets();
+  renderBandTable();
+  renderFooter();
+
+  var startIndex = findPresetIndex('OK_Z01');
+  if (startIndex >= 0) {
+    applyPreset(startIndex);
+  } else {
+    updateSummary();
+    updateCondUI();
+    renderStale();
+  }
+  window.__slReady = true;
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+/* ---------- 검증 훅 ---------- */
+window.__evaluateSunlight = evaluateSunlight;
+window.__parseDecString = parseDecString;
+window.__PRESETS = PRESETS;
+window.__CONST = {
+  SPEC_VERSION: SPEC_VERSION,
+  SCOPE_NOTICE: SCOPE_NOTICE,
+  TIMING_NOTICE: TIMING_NOTICE,
+  ROUNDING_NOTE: ROUNDING_NOTE,
+  CONDITIONAL_FIELDS: CONDITIONAL_FIELDS,
+  EXCEPTION_FIELDS: EXCEPTION_FIELDS,
+  BANDS: BANDS
+};
+window.__compareWithExpected = function (cases) {
+  var CHECKED_FIELDS = [
+    'status', 'reason', 'band', 'band_label', 'formula', 'basis_articles',
+    'd_min_exact', 'd_min_display', 'margin_m', 'margin_direction', 'margin_display'
+  ];
+  var mismatches = [];
+  for (var i = 0; i < cases.length; i++) {
+    var c = cases[i];
+    var result;
+    try {
+      result = evaluateSunlight(c.input);
+    } catch (e) {
+      mismatches.push([c.case_id, 'exception', String(e)]);
+      continue;
+    }
+    CHECKED_FIELDS.forEach(function (field) {
+      var a = c.expected[field];
+      var b = result[field];
+      if (JSON.stringify(a) !== JSON.stringify(b)) mismatches.push([c.case_id, field]);
+    });
+    CONDITIONAL_FIELDS.forEach(function (field) {
+      if (c.expected.conditional_states[field] !== result.conditional_inputs[field].state) {
+        mismatches.push([c.case_id, 'conditional_states.' + field]);
+      }
+    });
+  }
+  return mismatches;
+};
+</script>
+</body>
+</html>
