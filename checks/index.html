@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="서울특별시 기준 한국 건축 실무 1차 참고 검산 도구 모음 — 주차대수·법정면적, 대지안의 공지, 건폐율·용적률, 정북방향 일조권 사선제한">
+<meta name="description" content="서울특별시 기준 한국 건축 실무 1차 참고 검산 도구 모음 — 법체계 순서(① 국토계획법 건폐율·용적률 → ② 건축법 대지안의 공지·일조권 → ③ 주차장법 부설주차장 대수)">
 <title>건축 실무 1차 검산기 모음 — 서울특별시 기준</title>
 <style>
 :root{
@@ -37,6 +37,14 @@ h1{margin:0;font-size:27px;line-height:1.3;font-weight:800;letter-spacing:-.015e
 .doc-meta b{color:#22364d;font-weight:700;}
 .rule{height:2px;background:#102339;border-radius:2px;margin:16px 0 22px;opacity:.9;}
 
+/* 법체계 섹션 */
+.law-section{margin-top:0;}
+.law-section + .law-section{margin-top:28px;padding-top:24px;border-top:1px solid var(--line);}
+.law-head{display:flex;align-items:flex-start;gap:12px;margin:0 0 13px;padding:0 2px;}
+.law-no{font-family:var(--mono);font-size:12px;font-weight:800;color:#fff;background:var(--navy);border-radius:8px;padding:3px 8px;line-height:1.5;letter-spacing:.02em;flex:none;margin-top:2px;}
+.law-name{margin:0;font-size:18px;font-weight:800;letter-spacing:-.01em;color:#102339;line-height:1.35;}
+.law-sub{margin:2px 0 0;font-size:12.5px;color:var(--muted);}
+
 /* 도구 카드 그리드 */
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
 .card.wide{grid-column:1/-1;}
@@ -47,17 +55,28 @@ h1{margin:0;font-size:27px;line-height:1.3;font-weight:800;letter-spacing:-.015e
 .num{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--navy);letter-spacing:.04em;}
 .ver{display:inline-flex;align-items:center;font-size:11px;font-weight:800;color:#fff;background:var(--navy);padding:2px 9px;border-radius:999px;letter-spacing:.02em;white-space:nowrap;}
 .ver.draft{background:#6b7a8d;}
+.ver.soon{background:#8a97a8;}
 .card h2{margin:0 0 7px;font-size:18px;line-height:1.35;font-weight:800;letter-spacing:-.01em;color:#102339;}
 .card p{margin:0;color:var(--muted);font-size:13px;line-height:1.62;flex:1 1 auto;}
+.card p b{color:#2c3e52;font-weight:700;}
 .scope{margin-top:12px !important;color:#2c3e52 !important;font-size:12.5px !important;}
 .scope b{color:var(--navy-dark);font-weight:700;}
 .card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);}
 .tag{font-size:11px;font-weight:700;color:#7a4500;background:#fff0d6;border:1px solid #e7bd72;border-radius:999px;padding:1px 9px;white-space:nowrap;}
+.tag.frozen{color:#3d4a5c;background:#eef2f7;border:1px solid #c9d3e0;}
+.tag.soon-tag{color:#4a5868;background:#eef2f7;border-color:#c9d3e0;}
 .open{font-size:13px;font-weight:800;color:var(--navy);white-space:nowrap;}
 .open::after{content:" →";}
 
+/* 향후 확장 자리 */
+.card.soon{border-style:dashed;background:#f7f9fc;box-shadow:none;}
+.card.soon:hover,.card.soon:focus-visible{transform:none;border-color:var(--line);box-shadow:none;}
+.soon-label{font-size:12.5px;font-weight:800;color:#7a8696;white-space:nowrap;}
+.soon-list{margin:8px 0 0;padding-left:17px;color:var(--muted);font-size:12.5px;line-height:1.65;}
+.soon-list li strong{color:#2c3e52;font-weight:700;}
+
 /* 하단 안내 */
-.notes{margin-top:22px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;box-shadow:0 6px 22px rgba(20,32,46,.04);}
+.notes{margin-top:26px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;box-shadow:0 6px 22px rgba(20,32,46,.04);}
 .notes h3{margin:0 0 8px;font-size:13px;font-weight:800;color:#102339;letter-spacing:-.005em;}
 .notes ul{margin:0;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:1.7;}
 .notes li strong{color:#2c3e52;font-weight:700;}
@@ -71,6 +90,8 @@ footer code{font-family:var(--mono);font-size:11px;background:#e5eaf1;border:1px
   .doc-head{align-items:flex-start;}
   .doc-meta{text-align:left;}
   .rule{margin:12px 0 16px;}
+  .law-section + .law-section{margin-top:22px;padding-top:18px;}
+  .law-name{font-size:16.5px;}
   .card{padding:17px 16px 15px;}
   .card h2{font-size:17px;}
 }
@@ -95,7 +116,7 @@ footer code{font-family:var(--mono);font-size:11px;background:#e5eaf1;border:1px
     <div>
       <p class="eyebrow">Seoul · Architectural Pre-check</p>
       <h1>건축 실무 1차 검산기 모음</h1>
-      <p class="doc-sub">서울특별시 기준 · 단일 HTML/JS · 설치 없이 브라우저에서 바로 계산</p>
+      <p class="doc-sub">서울특별시 기준 · 법체계 순서(국토계획법 → 건축법 → 주차장법) · 단일 HTML/JS · 설치 없이 브라우저에서 바로 계산</p>
     </div>
     <div class="doc-meta">
       <b>기준 확인일</b> 2026-12-17 ~ 2026-12-18<br>
@@ -104,87 +125,138 @@ footer code{font-family:var(--mono);font-size:11px;background:#e5eaf1;border:1px
   </header>
   <div class="rule" aria-hidden="true"></div>
 
-  <main class="grid">
+  <main>
 
-    <a class="card" href="./parking-v03.html">
-      <div class="card-top">
-        <span class="num">01</span>
-        <span class="ver">spec v0.3</span>
+    <section class="law-section" aria-labelledby="law-01">
+      <div class="law-head">
+        <span class="law-no">01</span>
+        <div>
+          <h2 class="law-name" id="law-01">국토의 계획 및 이용에 관한 법률</h2>
+          <p class="law-sub">국토계획법 · 용도지역과 건폐율·용적률 상한</p>
+        </div>
       </div>
-      <h2>주차대수·법정면적 1차 검산기</h2>
-      <p>시설 면적과 세대별 전용면적 구간으로 필요한 주차대수를 1차 산정하고, 누적 증축·용도변경과 설치제한지역 예외 신호를 함께 알려줍니다.</p>
-      <p class="scope"><b>핵심 범위</b> 근린생활시설 + 소규모 공동주택(다세대·도시형생활주택) · 서울특별시 주차장 설치 및 관리 조례</p>
-      <div class="card-foot">
-        <span class="tag">공개 테스트 기준</span>
-        <span class="open">바로 열기</span>
+      <div class="grid">
+        <a class="card wide" href="./bcr-far.html">
+          <div class="card-top">
+            <span class="num">01-1</span>
+            <span class="ver">spec v0.1</span>
+          </div>
+          <h2>건폐율·용적률 1차 검산기</h2>
+          <p>대지면적과 건축면적·연면적을 입력하면 용도지역별 법정 상한과 대조해 건폐율·용적률 초과 여부를 1차 검산합니다.</p>
+          <p class="scope"><b>핵심 범위</b> 용도지역 16종 법정 상한 대조 · 서울특별시 도시계획 조례 제44조·제48조 · 지구단위계획·특례는 별도 검토</p>
+          <div class="card-foot">
+            <span class="tag">서울특별시 기준</span>
+            <span class="open">바로 열기</span>
+          </div>
+        </a>
       </div>
-    </a>
+    </section>
 
-    <a class="card" href="./parking-v04.html">
-      <div class="card-top">
-        <span class="num">02</span>
-        <span class="ver">spec v0.4</span>
+    <section class="law-section" aria-labelledby="law-02">
+      <div class="law-head">
+        <span class="law-no">02</span>
+        <div>
+          <h2 class="law-name" id="law-02">건축법</h2>
+          <p class="law-sub">대지와 도로의 관계 · 대지안의 공지 · 일조권 · 높이제한</p>
+        </div>
       </div>
-      <h2>주차대수·법정면적 1차 검산기</h2>
-      <p>사무소 용도 분류 경계와 용도별 기준면적을 분리 산정합니다. 허가 기준 용도와 구간 판정이 어긋나면 숫자 없이 ‘미확정 — 용도 확인 필요’로 표시합니다.</p>
-      <p class="scope"><b>핵심 범위</b> 사무소 용도 분류(30㎡ / 500㎡) · 일반업무 100㎡ · 공공업무 200㎡ · 근생 사무소 134㎡ · [별표 2] 제9호 현행화</p>
-      <div class="card-foot">
-        <span class="tag">공개 테스트 기준</span>
-        <span class="open">바로 열기</span>
-      </div>
-    </a>
+      <div class="grid">
+        <a class="card" href="./setback.html">
+          <div class="card-top">
+            <span class="num">02-1</span>
+            <span class="ver">spec v0.1</span>
+          </div>
+          <h2>대지안의 공지 1차 검산기</h2>
+          <p>용도지역과 건축물 용도에 따라 면별 건축선·인접대지경계선까지 필요한 최소 이격거리를 대조해 알려줍니다.</p>
+          <p class="scope"><b>핵심 범위</b> 서울특별시 기준 · 면별 건축선·인접대지경계선 최소 이격거리 · 서울 외 지역은 ‘미확정’ 처리</p>
+          <div class="card-foot">
+            <span class="tag">서울특별시 기준</span>
+            <span class="open">바로 열기</span>
+          </div>
+        </a>
 
-    <a class="card" href="./setback.html">
-      <div class="card-top">
-        <span class="num">03</span>
-        <span class="ver">spec v0.1</span>
-      </div>
-      <h2>대지안의 공지 1차 검산기</h2>
-      <p>용도지역과 건축물 용도에 따라 면별 건축선·인접대지경계선까지 필요한 최소 이격거리를 대조해 알려줍니다.</p>
-      <p class="scope"><b>핵심 범위</b> 서울특별시 기준 · 면별 건축선·인접대지경계선 최소 이격거리 · 서울 외 지역은 ‘미확정’ 처리</p>
-      <div class="card-foot">
-        <span class="tag">서울특별시 기준</span>
-        <span class="open">바로 열기</span>
-      </div>
-    </a>
+        <a class="card" href="./sunlight.html">
+          <div class="card-top">
+            <span class="num">02-2</span>
+            <span class="ver">spec v0.1</span>
+          </div>
+          <h2>정북방향 일조권 사선제한 1차 검산기</h2>
+          <p>내 대지와 정북방향 인접대지의 용도지역, 건축물 최고높이·부분별 높이 차등을 기준으로 정북방향 최소 이격거리를 대조합니다.</p>
+          <p class="scope"><b>핵심 범위</b> 전용·일반주거지역 높이 구간별 최소 이격거리 대조 · 2026. 11. 12. 이후 건축허가 신청·건축신고 기준</p>
+          <div class="card-foot">
+            <span class="tag">서울특별시 기준</span>
+            <span class="open">바로 열기</span>
+          </div>
+        </a>
 
-    <a class="card" href="./bcr-far.html">
-      <div class="card-top">
-        <span class="num">04</span>
-        <span class="ver">spec v0.1</span>
+        <div class="card wide soon" aria-label="향후 확장 예정 도구">
+          <div class="card-top">
+            <span class="num">02-3</span>
+            <span class="ver soon">예정</span>
+          </div>
+          <h2>향후 확장 자리 — 대지·도로·건축선 후퇴 / 높이제한</h2>
+          <p>건축법 영역의 2단계 빈칸으로, 아래 두 검산기가 향후 확장 자리로 예정되어 있습니다.</p>
+          <ul class="soon-list">
+            <li><strong>대지와 도로의 관계 · 건축선 후퇴 1차 검산기</strong> — 도로 너비 4m 미만 건축선 후퇴 · 가각전제 포함</li>
+            <li><strong>높이제한 1차 검산기</strong> — 가로구역별 최고높이</li>
+          </ul>
+          <div class="card-foot">
+            <span class="tag soon-tag">준비 중</span>
+            <span class="soon-label">예정</span>
+          </div>
+        </div>
       </div>
-      <h2>건폐율·용적률 1차 검산기</h2>
-      <p>대지면적과 건축면적·연면적을 입력하면 용도지역별 법정 상한과 대조해 건폐율·용적률 초과 여부를 1차 검산합니다.</p>
-      <p class="scope"><b>핵심 범위</b> 용도지역 16종 법정 상한 대조 · 서울특별시 도시계획 조례 제44조·제48조 · 지구단위계획·특례는 별도 검토</p>
-      <div class="card-foot">
-        <span class="tag">서울특별시 기준</span>
-        <span class="open">바로 열기</span>
-      </div>
-    </a>
+    </section>
 
-    <a class="card wide" href="./sunlight.html">
-      <div class="card-top">
-        <span class="num">05</span>
-        <span class="ver">spec v0.1</span>
+    <section class="law-section" aria-labelledby="law-03">
+      <div class="law-head">
+        <span class="law-no">03</span>
+        <div>
+          <h2 class="law-name" id="law-03">주차장법</h2>
+          <p class="law-sub">부설주차장 대수 산정 · 서울특별시 주차장 설치 및 관리 조례</p>
+        </div>
       </div>
-      <h2>정북방향 일조권 사선제한 1차 검산기</h2>
-      <p>내 대지와 정북방향 인접대지의 용도지역, 건축물 최고높이·부분별 높이 차등을 기준으로 정북방향 최소 이격거리를 대조합니다.</p>
-      <p class="scope"><b>핵심 범위</b> 전용·일반주거지역 높이 구간별 최소 이격거리 대조 · 2026. 11. 12. 이후 건축허가 신청·건축신고 기준</p>
-      <div class="card-foot">
-        <span class="tag">서울특별시 기준</span>
-        <span class="open">바로 열기</span>
+      <div class="grid">
+        <a class="card" href="./parking-v04.html">
+          <div class="card-top">
+            <span class="num">03-1</span>
+            <span class="ver">spec v0.4</span>
+          </div>
+          <h2>부설주차장 대수 1차 검산기 (현행 v0.4)</h2>
+          <p>사무소 용도 분류 경계와 용도별 기준면적을 분리 산정합니다. 허가 기준 용도와 구간 판정이 어긋나면 숫자 없이 ‘미확정 — 용도 확인 필요’로 표시합니다.</p>
+          <p class="scope"><b>핵심 범위</b> 사무소 용도 분류(30㎡ / 500㎡) · 일반업무 100㎡ · 공공업무 200㎡ · 근생 사무소 134㎡ · [별표 2] 제9호 현행화</p>
+          <div class="card-foot">
+            <span class="tag">공개 테스트 기준</span>
+            <span class="open">바로 열기</span>
+          </div>
+        </a>
+
+        <a class="card" href="./parking-v03.html">
+          <div class="card-top">
+            <span class="num">03-2</span>
+            <span class="ver draft">spec v0.3</span>
+          </div>
+          <h2>부설주차장 대수 1차 검산기 (동결 v0.3)</h2>
+          <p>시설 면적과 세대별 전용면적 구간으로 필요한 주차대수를 1차 산정하고, 누적 증축·용도변경과 설치제한지역 예외 신호를 함께 알려줍니다.</p>
+          <p class="scope"><b>핵심 범위</b> 근린생활시설 + 소규모 공동주택(다세대·도시형생활주택) · 서울특별시 주차장 설치 및 관리 조례</p>
+          <div class="card-foot">
+            <span class="tag frozen">동결본</span>
+            <span class="open">바로 열기</span>
+          </div>
+        </a>
       </div>
-    </a>
+    </section>
 
   </main>
 
   <section class="notes" aria-label="이용 안내">
     <h3>이용 안내</h3>
     <ul>
+      <li><strong>법체계 순서</strong> — 01 국토의 계획 및 이용에 관한 법률(국토계획법) → 02 건축법 → 03 주차장법 순으로 정렬했습니다.</li>
       <li><strong>단일 파일 도구</strong> — 모든 계산은 열려 있는 브라우저 안에서만 이루어지며, 입력값이 서버로 전송되거나 저장되지 않습니다.</li>
       <li><strong>숫자가 나오지 않는 경우</strong> — 구간 판정이 어긋나거나 조건이 범위 밖이면 추정하지 않고 <strong>‘미확정’</strong> 또는 <strong>‘별도 검토’</strong>로 표시합니다.</li>
       <li><strong>법령 기준</strong> — 서울특별시 조례·건축법 시행령 원문 확인일은 각 도구 상단에 표기되어 있습니다. 개정 시점에 따라 달라질 수 있으니 최종 판단 전 원문을 다시 확인하세요.</li>
-      <li><strong>도구별 버전</strong> — 주차대수·법정면적은 <code>spec v0.3</code>과 <code>spec v0.4</code>가 별도 파일로 운영됩니다.</li>
+      <li><strong>도구별 버전</strong> — 부설주차장 대수는 <code>spec v0.4</code>(현행)와 <code>spec v0.3</code>(동결)이 별도 파일로 운영됩니다.</li>
     </ul>
   </section>
 
