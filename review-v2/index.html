@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#F7F6F2">
 <meta name="description" content="설계개요 엑셀을 넣으면 부족한 칸을 채우고, 심의·영향평가 대상을 판정해 건축개요와 인허가 일정표를 만드는 도구">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231a4f9c%27/%3E%3Crect x=%277%27 y=%279%27 width=%2712%27 height=%274%27 rx=%271%27 fill=%27%23fff%27/%3E%3Crect x=%2712%27 y=%2716%27 width=%2713%27 height=%274%27 rx=%271%27 fill=%27%23c8961e%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+<style>body,input,select,textarea,button{font-family:var(--f-body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}</style>
 </head>
 <body>
 <title>설계검토기 — 엑셀 개요 · 법령 판정 · 인허가 일정표</title>
@@ -531,8 +537,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   --accent:var(--rv-band); --accent-weak:var(--rv-band-weak); --accent-fg:#ffffff; --gold:#b9861a; --gold-weak:#faf2de;
   --ok:var(--rv-ok); --ok-weak:var(--rv-ok-bg); --warn:var(--rv-no); --warn-weak:var(--rv-no-bg); --no:#6a7484; --no-weak:#eceff3; --danger:#b3261e;
   --today:#d0342c; --shadow:none;
-  --f-body:"Pretendard Variable",Pretendard,"맑은 고딕","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-body:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono","Pretendard Variable",Pretendard,ui-monospace,monospace;
 }
 /* 2026-12-09 가독성 수정 — 이 앱은 라이트 전용이다. OS·앱이 다크모드여도 어두운 바탕·어두운 글씨가
    깔려 글씨가 사라지지 않도록 prefers-color-scheme·data-theme 어두운 토큰 블록을 없앴다.
