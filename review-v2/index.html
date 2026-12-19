@@ -15960,7 +15960,10 @@ ${names.map((n) => `<tr><th>${esc(n)}</th>${rs.map((x) => { const c = x.r && x.r
   function newScnName() { for (let c = 65; c < 91; c += 1) { const n = '안 ' + String.fromCharCode(c); if (!P.scn.some((x) => x.name === n)) return n; } return '안 ' + (P.scn.length + 1); }
   function switchScn(k) { syncCur(); P.cur = k; loadD(P.scn[k].d); }
   function resetPlan() { clearTimeout(pt); P.pid = null; P.scn = [{ name: '안 A', d: null }]; P.cur = 0; P.sc = 0; loadD(null); }
-  window.PlanUI = { open(id, plan) { P.pid = id; P.scn = JSON.parse(JSON.stringify(plan.scn)); P.cur = Math.min(plan.cur || 0, P.scn.length - 1); P.sc = 5; loadD(P.scn[P.cur].d); shell(); bind(); result(); } };
+  window.PlanUI = { open(id, plan) { P.pid = id; P.scn = JSON.parse(JSON.stringify(plan.scn)); P.cur = Math.min(plan.cur || 0, P.scn.length - 1); P.sc = 5; loadD(P.scn[P.cur].d); shell(); bind(); result(); },
+    // 통합 v2 보완 훅(추가 전용) — 지번 3안 자동 채우기·표시에만 쓴다. 기존 동작·계산은 그대로다.
+    v2: { P, SC, snap, syncCur, loadD, shell, bind, result, go, switchScn, toInput,
+      fill(scenes, step, keepCur) { P.scn = JSON.parse(JSON.stringify(scenes)); P.cur = keepCur ? Math.min(P.cur || 0, P.scn.length - 1) : 0; P.rev = null; loadD(P.scn[P.cur].d); shell(); bind(); result(); if (step != null) { P.sc = step > 0 ? 0 : P.sc; go(step); } } } };
   function revHtml() {
     const m = P.rev; if (!m) return '';
     if (m === 'none') return '<p class="note">한 세대도 넣을 수 없습니다(용적률 상한 또는 고정 면적 확인).</p>';

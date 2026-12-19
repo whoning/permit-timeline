@@ -1,11 +1,13 @@
 /*!
- * review_v2.js — 설계검토기 통합 UI v2 (2026-12-19)
+ * review_v2.js — 설계검토기 통합 UI v2 (2026-12-19 · 규모검토 보완 통합판 v2.1)
  *
- *  ① 기획단계 > 새 땅 기획 3안
- *     지번·주소 → /api/site/lookup(DataHub) 또는 내장 예시 필지(Mock 5종) / 직접 입력
- *     → Plan3Engine.evaluate() 로 A안(법정 최대) · B안(문턱 최적화) · C안(타입·용도 균형) 3안
- *     → 각 안의 RLawEngine 16규칙 판정 배지(PASS/FAIL/STOP/NA) · 안전 멈춤 4요소 · 학습 카드 3요소
- *     → [이 안으로 개요 채우기] alt.overview 를 4단계 개요(입력) 상태로 반영
+ *  ① 기획단계 > 규모검토 — 기존 7단계 스텝·안 A/B/C·계산/검산·고시문 업로드·가상 예시는 그대로 두고 보완만 덧붙임
+ *     · 기준(0) 스텝 상단 카드 — 지번 조회(DataHub/Mock 5종) · 예시 필지 · 직접 입력
+ *       → [⚡ A·B·C 3안 자동 생성] Plan3Engine.evaluate() 결과로 규모검토 장면 안 A·B·C 의
+ *         기준·대지·타입·비주거·가정값을 채우고 안 비교(6) 스텝으로 부드럽게 전환한다.
+ *     · 결과(5) · 안 비교(6) 스텝 하단 — 3안 요약 카드(안 비교) · R-LAW 16규칙 배지(PASS/FAIL/STOP/NA) ·
+ *       안전 멈춤 · 학습 카드 3요소(① 근거 법조문 ② 단계 간 연계 이유 ③ 확인 필요 포인트) ·
+ *       [이 안으로 개요 채우기 →] (alt.overview 를 4단계 개요로 반영)
  *
  *  ② 계획단계 — 엑셀 파일 업로드 시 자동 실행
  *     RexEngine.analyzeWorkbook() 1차(엑셀 산식·누락·복사 잔재) +
@@ -56,7 +58,7 @@
   }
 
   /* ── 상태 ─────────────────────────────────────────────────────────── */
-  var V2 = { version: '2.0.0', baseDate: readBaseDate() };
+  var V2 = { version: '2.1.0', baseDate: readBaseDate() };
 
   var P3 = {
     targetUse: 'apt',
@@ -67,8 +69,13 @@
     lookup: null,      // { kind:'ok'|'err'|'busy', text }
     result: null,      // Plan3Engine.evaluate() 결과
     err: '',
-    alt: 'A',          // 상세를 볼 안
-    dtab: 'rules'      // 'rules' | 'cards' | 'stops'
+    altSel: 'A',       // 법령·학습 카드에서 보고 있는 안
+    gen: 0,            // 3안 생성 세대(보완 블록 서명)
+    cardDirty: true,   // 기준 스텝 카드 다시 그리기 플래그
+    supDirty: false,   // 결과·안 비교 보완 블록 다시 그리기 플래그
+    manualOpen: false, // 직접 입력 접기 상태
+    autoFilled: false, // 3안 자동 생성값이 그대로인지
+    lastScnStr: ''     // 자동 생성 직후 장면 직렬화(비교용)
   };
 
   var EX = { files: [], cur: null, tab: 'rex' };   // 엑셀 통합 검토 결과(브라우저 메모리)
@@ -151,6 +158,7 @@
       roadWidth: raw.roadWidth != null ? Number(raw.roadWidth) : null,
       heightLimit: raw.heightLimit != null ? Number(raw.heightLimit) : null,
       buildingRegister: raw.buildingRegister || null, projectName: raw.projectName || null,
+      caps: raw.caps && (raw.caps.bcr != null || raw.caps.far != null) ? { bcr: raw.caps.bcr != null ? Number(raw.caps.bcr) : null, far: raw.caps.far != null ? Number(raw.caps.far) : null, source: raw.caps.source || null } : null,
       stopFields: stopFields, provenance: null
     };
   }
@@ -301,7 +309,6 @@
   /* ── CSS ─────────────────────────────────────────────────────────── */
   var CSS = `
 #planModeBar{display:none}
-html body.planmode #app{grid-template-rows:auto 38px minmax(0,1fr) auto}
 html body.planmode #planModeBar{display:flex;align-items:center;gap:0;max-width:1480px;width:100%;height:38px;overflow:hidden;margin:0 auto;padding:6px max(16px,env(safe-area-inset-left,0px)) 0;box-sizing:border-box}
 #planModeBar .pmb-l{font-family:var(--f-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--sw-mut);margin-right:12px;white-space:nowrap}
 #planModeBar button{appearance:none;border:1px solid var(--sw-ink);background:var(--rv-paper);color:var(--sw-ink);font-size:12px;font-weight:600;padding:5px 14px;cursor:pointer;margin-right:-1px;display:flex;align-items:center;gap:6px;line-height:1.4}
@@ -481,6 +488,95 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
 .v2-erbody{max-height:none}
 .v2-loading{padding:10px 0;font-size:12px;color:var(--sw-mut)}
 .v2-er{font-size:12px}
+/* ── 규모검토 보완 통합 — 지번 3안 자동 생성 카드 · R-LAW·학습 카드 블록 ── */
+#planRoot .p3c{background:#fff;border:1px solid var(--ap-line,rgba(20,20,19,.1));border-radius:18px;box-shadow:var(--ap-shadow,none);padding:16px 18px 14px;margin:0 0 18px}
+#planRoot .p3c-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+#planRoot .p3c-lab{font-size:15px;font-weight:700;letter-spacing:-.02em}
+#planRoot .p3c-sel{font-size:12.5px;color:var(--sw-mut,#4A4842)}
+#planRoot .p3c-date{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sw-mut,#4A4842)}
+#planRoot .p3c-date input{width:auto;min-height:30px;height:30px;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid var(--ap-line,rgba(20,20,19,.1));background:#fff;color:var(--sw-ink,#141413)}
+#planRoot .p3c-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#planRoot .p3c-row input[type=text]{flex:1 1 280px;width:auto;text-align:left}
+#planRoot .p3c-row select{flex:0 1 130px;width:auto}
+#planRoot .p3c-row .btn{border-radius:999px;padding:0 16px;min-height:40px;font-size:13.5px;white-space:nowrap}
+#planRoot .p3c-row .btn.pri{background:var(--sw-ink,#141413);border-color:var(--sw-ink,#141413);color:var(--rv-paper,#F7F6F2);font-weight:600}
+#planRoot .p3c-mock{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+#planRoot .p3c-mock>span{font-size:12px;color:var(--sw-mut,#4A4842);margin-right:4px;white-space:nowrap}
+#planRoot .p3c-mock button{appearance:none;border:1px solid var(--ap-line,rgba(20,20,19,.1));border-radius:999px;background:#fff;color:var(--sw-mut,#4A4842);padding:5px 12px;font-size:12.5px;cursor:pointer;line-height:1.35;transition:border-color .2s var(--ap-ease,cubic-bezier(.22,1,.36,1)),background .2s,color .2s}
+#planRoot .p3c-mock button:hover{border-color:var(--sw-ink,#141413);color:var(--sw-ink,#141413)}
+#planRoot .p3c-mock button.on{background:var(--sw-ink,#141413);border-color:var(--sw-ink,#141413);color:#fff;font-weight:600}
+#planRoot .p3c-msg{margin:8px 0 0;font-size:12.5px;color:var(--sw-mut,#4A4842)}
+#planRoot .p3c-msg.err{color:var(--warn,#a1401b)}
+#planRoot .p3c-msg[hidden]{display:none}
+#planRoot .p3c-man{margin:10px 0 0;border-top:1px solid var(--ap-line,rgba(20,20,19,.1));padding-top:8px}
+#planRoot .p3c-man>summary{cursor:pointer;font-size:13px;font-weight:600;padding:2px 0;color:var(--sw-mut,#4A4842)}
+#planRoot .p3c-man[open]>summary{color:var(--sw-ink,#141413);margin-bottom:8px}
+#planRoot .p3c-man input[type=date]{border:1px solid var(--ap-line,rgba(20,20,19,.1));border-radius:10px;padding:8px 11px;font-size:14px;min-height:40px;background:#fff;color:var(--rv-in-ink,#141413)}
+#planRoot .p3c-z{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+#planRoot .p3c-zl{font-size:13px;color:var(--sw-mut,#4A4842);margin-right:2px}
+#planRoot .p3c-z .v2-zrow{margin:0}
+#planRoot .p3c-z .v2-zrow select{width:auto;flex:0 0 auto;max-width:220px}
+#planRoot .p3c-z .v2-zrow input{width:120px;flex:0 0 120px}
+#planRoot .p3c-z .btn{border-radius:999px}
+#planRoot .p3c-z .v2-x{border-radius:8px}
+#planRoot .p3c-manact{margin-top:10px;display:flex;justify-content:flex-end}
+#planRoot .p3c-manact .btn{border-radius:999px;background:var(--sw-ink,#141413);border-color:var(--sw-ink,#141413);color:var(--rv-paper,#F7F6F2);font-weight:600;padding:7px 18px;font-size:13.5px}
+#planRoot .v2-zrow select{width:auto}
+#planRoot .v2-zrow input{width:120px}
+
+/* 보완 블록 — 결과(5) · 안 비교(6) 스텝 하단 */
+#planRoot .v2-p3sup{margin-top:22px;padding-top:18px;border-top:1px solid var(--ap-line,rgba(20,20,19,.1));font-size:13px;color:var(--sw-ink,#141413)}
+#planRoot .p3s-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#planRoot .p3s-head h3{font-size:17px;font-weight:700;letter-spacing:-.03em;margin:0;border:0;padding:0}
+#planRoot .p3s-site{font-size:12px;color:var(--sw-mut,#4A4842)}
+#planRoot .p3s-head .sp{flex:1}
+#planRoot .p3s-altbtn{appearance:none;border:1px solid var(--ap-line,rgba(20,20,19,.1));border-radius:999px;background:#fff;padding:5px 14px;font-size:12.5px;font-weight:600;color:var(--sw-mut,#4A4842);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+#planRoot .p3s-altbtn:hover{border-color:var(--sw-ink,#141413);color:var(--sw-ink,#141413)}
+#planRoot .p3s-altbtn[aria-pressed="true"]{background:var(--sw-ink,#141413);border-color:var(--sw-ink,#141413);color:#fff}
+#planRoot .p3s-apply{border-radius:999px;background:var(--sw-ink,#141413);border-color:var(--sw-ink,#141413);color:var(--rv-paper,#F7F6F2);font-weight:600;padding:8px 18px;font-size:13.5px}
+#planRoot .p3s-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+@media(max-width:980px){#planRoot .p3s-grid{grid-template-columns:1fr}}
+#planRoot .p3s-card{appearance:none;text-align:left;border:1px solid var(--ap-line,rgba(20,20,19,.1));border-radius:16px;background:#fff;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;font:inherit;color:inherit;transition:border-color .2s var(--ap-ease,cubic-bezier(.22,1,.36,1)),box-shadow .2s,transform .2s}
+#planRoot .p3s-card:hover{border-color:var(--sw-ink,#141413);transform:translateY(-1px)}
+#planRoot .p3s-card.on{border-color:var(--sw-ink,#141413);box-shadow:inset 0 0 0 1.5px var(--sw-ink,#141413)}
+#planRoot .p3s-card-h{display:flex;align-items:center;gap:8px}
+#planRoot .p3s-k{font-family:var(--f-mono,monospace);font-size:11px;font-weight:700;background:var(--sw-ink,#141413);color:#fff;border-radius:999px;padding:2px 9px}
+#planRoot .p3s-card-h b{font-size:14px;letter-spacing:-.02em}
+#planRoot .p3s-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+#planRoot .p3s-kpis span{display:flex;flex-direction:column;gap:1px;min-width:0}
+#planRoot .p3s-kpis i{font-style:normal;font-size:11px;color:var(--sw-mut,#4A4842)}
+#planRoot .p3s-kpis b{font-size:14px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+#planRoot .p3s-kpis u{text-decoration:none;font-size:11px;font-weight:400;color:var(--sw-mut,#4A4842);margin-left:2px}
+#planRoot .p3s-card-f{font-size:11.5px;color:var(--sw-mut,#4A4842);font-family:var(--f-mono,monospace)}
+#planRoot .p3s-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+#planRoot .p3s-sum .v2-b{font-size:11px;padding:2px 8px;border-radius:999px}
+#planRoot .p3s-sum-n{font-size:12px;font-weight:600;margin-left:2px}
+#planRoot .p3s-sum-m{font-family:var(--f-mono,monospace);font-size:11px;color:var(--sw-mut,#4A4842);margin-left:4px}
+#planRoot .p3s-badges{padding:0;margin:0 0 12px}
+#planRoot .p3s-badges .v2-rb{width:28px;height:24px;font-size:10.5px;border-radius:6px}
+#planRoot .p3s-block{margin:0 0 12px}
+#planRoot .p3s-bt{font-size:13.5px;font-weight:700;margin:0 0 6px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#planRoot .p3s-bt b{font-family:var(--f-mono,monospace);font-size:15px}
+#planRoot .p3s-bt span{font-weight:400;font-size:11.5px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-p3sup .v2-stoplist{gap:6px;margin-top:0}
+#planRoot .v2-p3sup .v2-stop{border-left:3px solid var(--sw-acc,#E04E26);padding:2px 0 2px 10px}
+#planRoot .v2-p3sup .v2-stop-r{font-size:12.5px}
+#planRoot .v2-p3sup .v2-stop-c{font-size:11.5px}
+#planRoot .p3s-cards{display:flex;flex-direction:column;border:1px solid var(--ap-line,rgba(20,20,19,.1));border-radius:14px;overflow:hidden;background:#fff}
+#planRoot .p3s-cards details.v2-cardx{border-bottom:1px solid var(--sw-hair2,rgba(20,20,19,.09));padding:0 12px}
+#planRoot .p3s-cards details.v2-cardx:last-child{border-bottom:0}
+#planRoot .p3s-cards details.v2-cardx>summary{padding:9px 0;font-size:13px}
+#planRoot .p3s-cards .v2-cardmini{border:0;padding:4px 0 12px;gap:14px;font-size:12.5px}
+#planRoot .p3s-cards .v2-cardmini h5{font-size:10.5px}
+#planRoot .p3s-more{margin:8px 0 0;font-size:12.5px}
+#planRoot .p3s-more>summary{cursor:pointer;color:var(--sw-mut,#4A4842);padding:4px 0}
+#planRoot .p3s-more>summary:hover{color:var(--sw-ink,#141413)}
+#planRoot .p3s-note{margin:6px 0 0;font-size:12px;color:var(--sw-mut,#4A4842);line-height:1.55}
+#planRoot .v2-p3sup .v2-rules{margin-top:8px}
+#planRoot .v2-p3sup details.v2-rule>summary{padding:7px 2px;font-size:13px}
+#planRoot .v2-p3sup .v2-rbody{padding:2px 2px 12px 18px;font-size:12.5px}
+#planRoot .v2-p3sup .v2-quote,#planRoot .v2-p3sup .v2-stat{font-size:12px}
+#planRoot .p3s-warn{margin:6px 0 8px;font-size:12px;color:var(--sw-mut,#4A4842)}
 `;
 
   function injectCss() {
@@ -488,7 +584,16 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     var st = document.createElement('style'); st.id = 'v2css'; st.textContent = CSS; document.head.appendChild(st);
   }
 
-  /* ── ① 새 땅 기획 3안 ────────────────────────────────────────────── */
+  /* ── ① 기획단계 > 규모검토 보완 통합 ────────────────────────────────
+   * 기존 규모검토(7단계 스텝 · 안 A/B/C · 계산·검산 · 고시문 업로드 · 가상 예시)는 그대로 둔다.
+   *   · 기준(0) 스텝 상단 : 지번 조회 / 예시 필지 / 직접 입력 → [⚡ A·B·C 3안 자동 생성]
+   *     Plan3Engine.evaluate() → 규모검토 장면 안 A·B·C 의 기준·대지·타입·비주거·가정값을 채우고
+   *     안 비교(6) 스텝으로 부드럽게 전환한다.
+   *   · 결과(5) · 안 비교(6) 스텝 하단 : R-LAW 16규칙 배지 · 안전 멈춤 · 학습 카드(3요소) ·
+   *     [이 안으로 개요 채우기 →] (alt.overview 를 4단계 개요로 반영)
+   * 기존 앱 코드(PlanUI)에는 읽기·채우기 훅(window.PlanUI.v2)만 덧붙였다. */
+  var PA = window.PlanApp || null;
+
   function zoneOptions(selected) {
     var keys = Object.keys(RLAW.ZONES || {});
     var html = keys.map(function (k) { return '<option value="' + esc(k) + '"' + (k === selected ? ' selected' : '') + '>' + esc(RLAW.ZONES[k].label) + '</option>'; }).join('');
@@ -496,160 +601,96 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     return html;
   }
 
-  function plan3Head() {
-    return '<div><div class="v2-kick"><span class="dot"></span>STEP 01 · 새 땅 기획 3안 · DataHub 지번 조회 → A/B/C 대안 → R-LAW 16규칙</div>' +
-      '<h1>새 땅 기획 3안</h1>' +
-      '<p class="v2-lead">지번·주소로 필지를 불러오거나 대지·용도지역을 직접 넣으면 <b>A안(법정 최대 사업성)</b> · <b>B안(심의·공사비 문턱 최적화)</b> · <b>C안(타입·용도 균형)</b> 3안을 만들어 각 안의 R-LAW 16규칙 판정·안전 멈춤·학습 카드를 붙입니다.</p>' +
-      '<div class="v2-p3bar"><label class="v2-bd">기준일 <input type="date" id="p3Base" value="' + esc(V2.baseDate) + '"></label>' +
-      '<span class="v2-p3note">기준일은 R-LAW·Plan3 판정의 기준일 분기(한시 용적률 완화·일조 개정 등)와 지번 조회에 함께 쓰입니다. 기본 2026-12-19 · 바꾸면 이 브라우저에 기억됩니다.</span></div></div>';
+  function nstr(v) { return v == null || v === '' ? '' : String(v); }
+  function parseAmount(s) { if (s == null) return ''; var n = numv(s); return n == null ? '' : n; }
+
+  /* 지역 코드 — 규모검토 P.지역(가 서울 / 나 광역시·세종·수도권 시 / 다 그 밖의 시 / 라 그 밖의 지역) */
+  function regionCode(site) {
+    var t = ((site && site.sido) || '') + ' ' + ((site && site.address) || '') + ' ' + ((site && site.jibun) || '');
+    if (/서울/.test(t)) return '가';
+    if (/부산|대구|인천|광주|대전|울산|세종|경기|성남|수원|용인|고양|부천|안산|안양|남양주|화성|평택|의정부|시흥|파주|김포|양주|구리/.test(t)) return '나';
+    return '다';
   }
 
-  function mockButtonsHtml() {
-    return '<div class="v2-mock"><span>내장 예시 필지 (Mock 5)</span>' + MOCK_ORDER.map(function (k) {
-      var m = MOCKS[k];
-      var on = P3.src === 'mock' && P3.site && P3.site.address === m.address;
-      var zone = (m.zones || []).map(function (z) { return z.name; }).join('+');
-      return '<button type="button" data-mock="' + k + '"' + (on ? ' class="on"' : '') + '><b>' + esc((m.targetUse === 'apt' ? '공동주택' : m.targetUse === 'mixed' ? '주상복합' : m.targetUse === 'officetel' ? '오피스텔' : m.targetUse === 'kic' ? '지식산업센터' : '근린생활') + ' · ' + esc(m.jibun || m.address)) + '</b>' +
-        '<i>' + esc(zone) + ' · ' + nf(m.siteArea, 0) + '㎡ · ' + esc(m.region) + '</i></button>';
-    }).join('') + '</div>';
+  /* 키 순서와 무관한 JSON 문자열 — 자동 채운 값이 그대로인지(사용자가 손대지 않았는지) 비교용 */
+  function stableStr(o) {
+    if (o == null || typeof o !== 'object') return JSON.stringify(o);
+    if (Array.isArray(o)) return '[' + o.map(stableStr).join(',') + ']';
+    return '{' + Object.keys(o).sort().map(function (k) { return JSON.stringify(k) + ':' + stableStr(o[k]); }).join(',') + '}';
   }
 
-  function stopListHtml(site) {
-    var sf = (site && site.stopFields) || [];
-    if (!sf.length) return '<p class="v2-none">확인 필요(STOP) 항목이 없습니다.</p>';
-    return '<ul class="v2-stoplist">' + sf.map(function (s) {
-      return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">확인 필요</span><span class="v2-stop-tag">' + esc(s.tag || '') + '</span><span class="v2-stop-axis">' + esc(s.axisName || ('축 ' + s.axis)) + '</span></div>' +
-        '<div class="v2-stop-r"><b>' + esc(s.label || s.field || '') + '</b> — ' + esc(s.reason || '') + '</div></li>';
-    }).join('') + '</ul>';
+  function planHook() { return (window.PlanUI && window.PlanUI.v2) || null; }
+
+  function planCurHasData() {
+    var H = planHook(); if (!H) return false;
+    var P = H.P;
+    if ((P.사업명 || '').trim() || (P.대지위치 || '').trim() || (numv(P.대지면적) || 0) > 0) return true;
+    if ((P.타입 || []).some(function (t) { return (numv(t.세대수) || 0) > 0 && (numv(t.전용) || 0) > 0; })) return true;
+    return (P.비주거 || []).some(function (b) { return (numv(b.공급면적) || 0) > 0; });
+  }
+  function planHasAnyData() {
+    if (planCurHasData()) return true;
+    var H = planHook(); if (!H) return false;
+    return (H.P.scn || []).some(function (s) { var d = s && s.d; return !!(d && (((d.사업명 || '').trim()) || (numv(d.대지면적) || 0) > 0)); });
   }
 
-  function plan3InputCard() {
+  /* ── 기준 스텝 상단 — 지번 3안 자동 생성 카드 ───────────────────── */
+  function mockChipHtml(k) {
+    var m = MOCKS[k];
+    var on = P3.src === 'mock' && P3.site && (P3.site.address === m.address || P3.site.jibun === m.jibun);
+    var label = ({ apt: '공동주택', mixed: '주상복합', officetel: '오피스텔', kic: '지식산업센터', neighborhood: '근린생활' })[m.targetUse] || m.targetUse;
+    var zone = (m.zones || []).map(function (z) { return z.name; }).join('+');
+    return '<button type="button" data-mock="' + k + '"' + (on ? ' class="on"' : '') + ' title="' + esc(zone + ' · ' + nf(m.siteArea, 0) + '㎡ · ' + (m.region || '')) + '">' + esc(label + ' · ' + (m.jibun || m.address)) + '</button>';
+  }
+
+  function p3SelText() {
+    if (!P3.site) return '';
+    var s = P3.site, bits = [];
+    if (s.jibun || s.address) bits.push(s.jibun || s.address);
+    if (s.zoneText) bits.push(s.zoneText);
+    if (s.siteArea) bits.push(nf(s.siteArea, 0) + '㎡');
+    bits.push(P3.src === 'mock' ? '예시 필지' : P3.src === 'api-mock' ? 'DataHub mock' : P3.src === 'live' ? 'DataHub 조회' : '직접 입력');
+    return bits.join(' · ');
+  }
+
+  function planCardHtml() {
     var m = P3.manual;
-    var zones = m.zones.map(function (z, i) {
+    var zones = (m.zones || []).map(function (z, i) {
       return '<div class="v2-zrow"><select data-zopt="' + i + '" aria-label="용도지역 ' + (i + 1) + '">' + zoneOptions(z.key) + '</select>' +
         '<input type="text" inputmode="decimal" data-zarea="' + i + '" value="' + esc(z.area) + '" placeholder="편입면적 ㎡" aria-label="용도지역 편입면적">' +
         (m.zones.length > 1 ? '<button type="button" class="v2-x" data-delzone="' + i + '" aria-label="용도지역 삭제">✕</button>' : '') + '</div>';
     }).join('');
-    var site = P3.site;
-    return '<section class="v2-card"><h2><span class="num">01</span>땅 정보<span class="v2-h2s">지번 조회 · 예시 필지 · 직접 입력</span></h2>' +
-      '<div class="v2-row">' +
-        '<label class="v2-f grow2"><span>주소 · 지번</span><input type="text" id="p3Addr" value="' + esc(m.addr) + '" placeholder="예: 서울특별시 관악구 신림동 123-4"></label>' +
-        '<label class="v2-f" style="flex:0 1 150px"><span>목표 용도</span><select id="p3Use">' + USE_OPTS.map(function (u) { return '<option value="' + u[0] + '"' + (P3.targetUse === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') + '</select></label>' +
-        '<button type="button" class="btn pri" id="p3Lookup">지번 조회</button>' +
+    return '<div id="p3Card" class="p3c">' +
+      '<div class="p3c-top"><span class="p3c-lab">지번으로 A·B·C 3안 자동 생성</span>' +
+        '<span class="p3c-sel" id="p3Sel">' + (P3.site ? '✓ ' + esc(p3SelText()) : '') + '</span>' +
+        '<label class="p3c-date">기준일 <input type="date" id="p3Base" value="' + esc(V2.baseDate) + '"></label></div>' +
+      '<div class="p3c-row">' +
+        '<input type="text" class="lft" id="p3Addr" value="' + esc(m.addr) + '" placeholder="주소·지번 (예: 서울특별시 관악구 신림동 123-4)" aria-label="주소·지번">' +
+        '<select id="p3Use" aria-label="목표 용도">' + USE_OPTS.map(function (u) { return '<option value="' + u[0] + '"' + (P3.targetUse === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') + '</select>' +
+        '<button type="button" class="btn sm" id="p3Lookup">지번 조회</button>' +
+        '<button type="button" class="btn sm pri" id="p3Run">⚡ A·B·C 3안 자동 생성</button>' +
       '</div>' +
-      (P3.lookup ? '<p class="v2-msg ' + esc(P3.lookup.kind || '') + '" id="p3LookupMsg">' + esc(P3.lookup.text || '') + '</p>' : '<p class="v2-msg" id="p3LookupMsg">DataHub가 설정되지 않은 PC에서는 지번 조회가 안 되므로, 아래 <b>내장 예시 필지</b>를 고르거나 직접 입력하세요.</p>') +
-      mockButtonsHtml() +
-      '<div class="v2-man"><details open><summary>직접 입력 — 대지 · 용도지역 · 규모 조건</summary>' +
-        '<div class="v2-row">' +
-          '<label class="v2-f"><span>지번</span><input type="text" data-m="jibun" value="' + esc(m.jibun) + '" placeholder="신림동 123-4"></label>' +
-          '<label class="v2-f"><span>대지면적 (㎡)</span><input type="text" inputmode="decimal" data-m="siteArea" value="' + esc(m.siteArea) + '" placeholder="18000"></label>' +
-          '<label class="v2-f"><span>사용승인일 (노후도)</span><input type="date" data-m="useAprDay" value="' + esc(m.useAprDay) + '"></label>' +
-          '<label class="v2-f"><span>가로구역 최고높이 (m)</span><input type="text" inputmode="decimal" data-m="heightLimit" value="' + esc(m.heightLimit) + '" placeholder="미확인이면 비움"></label>' +
-          '<label class="v2-f"><span>현황 도로 폭 (m)</span><input type="text" inputmode="decimal" data-m="roadWidth" value="' + esc(m.roadWidth) + '" placeholder="미확인이면 비움"></label>' +
+      '<div class="p3c-mock"><span>예시 필지</span>' + MOCK_ORDER.map(mockChipHtml).join('') + '</div>' +
+      '<p class="p3c-msg' + (P3.lookup && P3.lookup.kind === 'err' ? ' err' : '') + '" id="p3LookupMsg"' + (P3.lookup && P3.lookup.text ? '' : ' hidden') + '>' + esc((P3.lookup && P3.lookup.text) || '') + '</p>' +
+      '<details class="p3c-man"' + (P3.manualOpen ? ' open' : '') + '><summary>직접 입력 — 대지·용도지역·조건</summary>' +
+        '<div class="grid">' +
+          '<label class="pf"><span>지번</span><input type="text" class="lft" data-m="jibun" value="' + esc(m.jibun) + '" placeholder="신림동 123-4"></label>' +
+          '<label class="pf"><span>대지면적 <i>㎡</i></span><input type="text" inputmode="decimal" data-m="siteArea" value="' + esc(m.siteArea) + '" placeholder="18000"></label>' +
+          '<label class="pf"><span>사용승인일 (노후도)</span><input type="date" data-m="useAprDay" value="' + esc(m.useAprDay) + '"></label>' +
+          '<label class="pf"><span>가로구역 최고높이 <i>m</i></span><input type="text" inputmode="decimal" data-m="heightLimit" value="' + esc(m.heightLimit) + '" placeholder="미확인이면 비움"></label>' +
+          '<label class="pf"><span>현황 도로 폭 <i>m</i></span><input type="text" inputmode="decimal" data-m="roadWidth" value="' + esc(m.roadWidth) + '" placeholder="미확인이면 비움"></label>' +
+          '<label class="pf"><span>사업명</span><input type="text" class="lft" data-m="projectName" value="' + esc(m.projectName) + '" placeholder="신림동 공동주택 신축사업"></label>' +
+          '<label class="pf"><span>고시 건폐율 상한 <i>%</i></span><input type="text" inputmode="decimal" data-m="bcr" value="' + esc(m.bcr) + '" placeholder="미입력 시 법정 상한"></label>' +
+          '<label class="pf"><span>고시 용적률 상한 <i>%</i></span><input type="text" inputmode="decimal" data-m="far" value="' + esc(m.far) + '" placeholder="미입력 시 법정 상한"></label>' +
         '</div>' +
-        '<div class="v2-row" style="margin-top:8px">' +
-          '<label class="v2-f"><span>사업명</span><input type="text" data-m="projectName" value="' + esc(m.projectName) + '" placeholder="신림동 공동주택 신축사업"></label>' +
-          '<label class="v2-f"><span>고시 건폐율 상한 (%, 선택)</span><input type="text" inputmode="decimal" data-m="bcr" value="' + esc(m.bcr) + '" placeholder="미입력 시 법정 상한"></label>' +
-          '<label class="v2-f"><span>고시 용적률 상한 (%, 선택)</span><input type="text" inputmode="decimal" data-m="far" value="' + esc(m.far) + '" placeholder="미입력 시 법정 상한"></label>' +
-        '</div>' +
-        '<div style="margin-top:8px"><div class="v2-f" style="display:block"><span>용도지역 (복수면 편입면적 — 330㎡ 이하면 면적 가중평균)</span></div>' + zones +
-        '<div style="margin-top:6px"><button type="button" class="btn sm" id="p3AddZone">+ 용도지역 추가</button></div></div>' +
-      '</details></div>' +
-      (site ? '<div class="v2-stops" id="p3Stops"><div style="font-size:11.5px;font-weight:700;margin-bottom:2px">확인 필요(STOP) 항목 — ' + ((site.stopFields || []).length) + '건</div>' + stopListHtml(site) + '</div>' : '') +
-      '<div class="v2-act"><button type="button" class="btn pri" id="p3Run">A/B/C 3안 생성 →</button>' +
-        '<span class="v2-note">기준일 ' + esc(V2.baseDate) + ' 기준으로 Plan3Engine · RLawEngine 판정을 실행합니다. 예시 필지를 누르면 바로 생성됩니다.</span></div>' +
-    '</section>';
+        '<div class="p3c-z"><span class="p3c-zl">용도지역</span>' + zones + '<button type="button" class="btn sm" id="p3AddZone">+ 용도지역</button></div>' +
+        '<div class="p3c-manact"><button type="button" class="btn sm pri" id="p3RunManual">이 입력으로 3안 자동 생성 →</button></div>' +
+      '</details>' +
+    '</div>';
   }
 
-  function altCardHtml(key, r) {
-    var a = r.alternatives[key], p = a.plan, dg = a.rlawDigest || (a.rlaw ? a.rlaw.summary : null);
-    var sum = dg && dg.summary ? dg.summary : (a.rlaw ? a.rlaw.summary : {});
-    var nStops = dg && dg.stops != null ? dg.stops : (a.rlaw && a.rlaw.stops ? a.rlaw.stops.length : 0);
-    var unitWord = p.unitWord || p.unitsKind || '';
-    return '<article class="v2-alt" data-alt="' + key + '">' +
-      '<header><span class="v2-altk">' + key + '</span><h3>' + esc(String(a.name || '').replace(/^[ABC]안\s*·\s*/, '')) + '</h3></header>' +
-      '<p class="v2-conc">' + esc(a.concept || '') + '</p>' +
-      '<dl class="v2-kpis">' +
-        '<div><dt>연면적 합계</dt><dd>' + nf(p.gfa, 0) + '<u>㎡</u></dd></div>' +
-        '<div><dt>용적률</dt><dd>' + pctf(p.far) + '</dd></div>' +
-        '<div><dt>건폐율</dt><dd>' + pctf(p.bcr) + '</dd></div>' +
-        '<div><dt>규모</dt><dd>지상 ' + esc(p.floors) + ' / 지하 ' + esc(p.basements) + '</dd></div>' +
-        '<div><dt>세대·호실</dt><dd>' + nf(p.units, 0) + '<u>' + esc(unitWord) + '</u></dd></div>' +
-        '<div><dt>주차 계획/법정</dt><dd>' + nf(p.park && p.park.plan, 0) + ' / ' + nf(p.park && p.park.law, 0) + '</dd></div>' +
-      '</dl>' +
-      '<div class="v2-badges" aria-label="R-LAW 판정 배지">' + badgesHtml(a.rlaw) + '</div>' +
-      '<div class="v2-altsum">PASS ' + (sum.pass || 0) + ' · FAIL ' + (sum.fail || 0) + ' · STOP ' + (sum.stop || 0) + ' · NA ' + (sum.na || 0) + ' · 안전 멈춤 ' + nStops + ' · 심의·영향 ' + esc(a.thresholds ? a.thresholds.reviewHitCount : '—') + '건</div>' +
-      '<div class="v2-altfoot"><button type="button" class="btn pri sm" data-applyalt="' + key + '">이 안으로 개요 채우기 →</button><button type="button" class="btn sm" data-detalt="' + key + '">판정 상세</button></div>' +
-    '</article>';
-  }
-
-  function cmpCell(row, v) {
-    if (v == null || v === '') return '—';
-    if (typeof v === 'number') {
-      var u = row.unit || '';
-      return nf(v, Math.abs(v) < 10 && u === '' ? 2 : (Number.isInteger(v) ? 0 : 2)) + (u ? (u === '%' || u === '㎡' ? u : ' ' + u) : '');
-    }
-    var s = String(v);
-    return esc(s.length > 90 ? s.slice(0, 90) + '…' : s);
-  }
-  function cmpTableHtml(r) {
-    var rows = (r.comparison && r.comparison.rows) || [];
-    var lastGroup = '';
-    var body = rows.map(function (row) {
-      var g = '';
-      if (row.group !== lastGroup) { lastGroup = row.group; g = '<tr class="grp"><td colspan="5">' + esc(row.group) + '</td></tr>'; }
-      var isTxt = typeof row.A === 'string' || typeof row.B === 'string' || typeof row.C === 'string';
-      var cls = isTxt ? 'n w' : 'n';
-      return g + '<tr class="key"><td class="k">' + esc(row.label) + '</td>' +
-        '<td class="' + cls + '">' + cmpCell(row, row.A) + '</td><td class="' + cls + '">' + cmpCell(row, row.B) + '</td><td class="' + cls + '">' + cmpCell(row, row.C) + '</td>' +
-        '<td class="note">' + esc(row.note || '') + '</td></tr>';
-    }).join('');
-    return '<div class="v2-tblwrap"><table class="v2-cmp"><colgroup><col style="width:19%"><col style="width:19%"><col style="width:19%"><col style="width:19%"><col style="width:24%"></colgroup><thead><tr><th>항목</th><th style="text-align:right">' + esc((r.comparison.columns[0] || {}).name || 'A안') + '</th><th style="text-align:right">' + esc((r.comparison.columns[1] || {}).name || 'B안') + '</th><th style="text-align:right">' + esc((r.comparison.columns[2] || {}).name || 'C안') + '</th><th>비고</th></tr></thead><tbody>' + body + '</tbody></table></div>';
-  }
-
-  function detailHtml(r) {
-    var a = r.alternatives[P3.alt] || r.alternatives.A;
-    var l = a.rlaw;
-    var tabs = [['rules', 'R-LAW 규칙 16'], ['cards', '학습 카드 ' + ((l && l.cards) || []).length], ['stops', '안전 멈춤 ' + ((l && l.stops) || []).length]];
-    var body = '';
-    if (P3.dtab === 'cards') body = cardsHtml(l);
-    else if (P3.dtab === 'stops') body = (l && l.stops && l.stops.length) ? '<ul class="v2-stoplist">' + l.stops.map(stopItemHtml).join('') + '</ul>' : '<p class="v2-none">안전 멈춤(확인 필요) 항목이 없습니다.</p>';
-    else body = rlawBlock(l);
-    return '<section class="v2-card" id="p3Detail"><div class="v2-dhead"><h2><span class="num">03</span>R-LAW 판정 상세 · 학습 카드</h2>' +
-      '<span class="v2-legend"><span><span class="v2-b st-pass">PASS</span> 통과</span><span><span class="v2-b st-fail">FAIL</span> 위반</span><span><span class="v2-b st-stop">STOP</span> 확인 필요(안전 멈춤)</span><span><span class="v2-b st-na">NA</span> 비대상</span></span>' +
-      '<span style="flex:1"></span>' +
-      ['A', 'B', 'C'].map(function (k) { return '<button type="button" class="v2-altbtn" data-dalt="' + k + '" aria-pressed="' + (P3.alt === k) + '">' + k + '안</button>'; }).join('') + '</div>' +
-      '<div class="v2-tabs">' + tabs.map(function (t) { return '<button type="button" data-dtab="' + t[0] + '" aria-selected="' + (P3.dtab === t[0]) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
-      '<div class="v2-dbody" data-altview="' + P3.alt + '">' + body + '</div></section>';
-  }
-
-  function plan3ResultHtml() {
-    var out = '';
-    if (P3.err) out += '<div class="v2-card" id="p3Out"><p class="v2-err">' + esc(P3.err) + '</p></div>';
-    if (!P3.result) return out || '<div id="p3Out"></div>';
-    var r = P3.result, caps = r.caps || {};
-    var capBits = ['용도지역 ' + esc(caps.rlawZoneText || r.site.zoneText || '—'),
-      '대지 ' + nf(r.site.siteArea, 0) + '㎡',
-      '상한 건폐율 ' + pctf(caps.bcr) + ' · 용적률 ' + pctf(caps.far) + (caps.reliefApplied ? ' (한시완화' + (caps.reliefDate ? ' ~' + esc(caps.reliefDate) : '') + ')' : ''),
-      '모드 ' + esc(caps.mode || '—')].join(' · ');
-    out += '<div id="p3Out">' +
-      '<section class="v2-card" id="p3Summary"><h2><span class="num">02</span>3안 비교<span class="v2-h2s">' + esc(P3.src === 'mock' ? '내장 예시 필지(Mock)' : P3.src === 'live' ? 'DataHub 지번 조회' : P3.src === 'api-mock' ? 'DataHub Mock 모드' : '직접 입력') + ' · 기준일 ' + esc(V2.baseDate) + '</span></h2>' +
-      '<div class="v2-sumline" style="margin-bottom:6px"><span class="v2-stat"><b>' + esc(P3.src === 'mock' || P3.src === 'api-mock' ? 'Mock' : P3.src === 'live' ? 'Live' : '입력') + '</b> ' + esc(r.site.address || r.site.jibun || '') + '</span>' +
-      '<span class="v2-meta">' + capBits + '</span></div>' +
-      (caps.provisional ? '<p class="v2-msg err">비서울(또는 지역 미상) — 서울 조례 기준을 쓸 수 없어 국토계획법 범위의 상한으로 <b>잠정 계산</b>했습니다. 관할 지자체 조례 확인이 필요합니다.</p>' : '') +
-      (caps.notes && caps.notes.length ? '<p class="v2-msg">' + caps.notes.map(esc).join(' · ') + '</p>' : '') +
-      (r.notes && r.notes.length ? '<p class="v2-msg">' + r.notes.map(esc).join(' · ') + '</p>' : '') +
-      '<div class="v2-altgrid">' + ['A', 'B', 'C'].map(function (k) { return altCardHtml(k, r); }).join('') + '</div>' +
-      '<div class="v2-legend" style="margin-top:10px">R-LAW 배지 순서: ' + (r.alternatives.A.rlaw.rules || []).map(function (x) { return esc(String(x.id).replace('R-LAW-', '')); }).join(' · ') + ' <span style="margin-left:6px">(칸에 마우스를 올리면 규칙명·결과)</span></div>' +
-      '<details class="v2-snap" open><summary>3안 비교표 (전체 항목)</summary>' + cmpTableHtml(r) + '</details>' +
-      '</section>' + detailHtml(r) + '</div>';
-    return out;
-  }
-
-  function renderPlan3() {
-    var root = document.getElementById('plan3Root'); if (!root) return;
-    root.innerHTML = '<div class="v2-p3">' + plan3Head() + plan3InputCard() + plan3ResultHtml() + '</div>';
-  }
+  /* ── 상태 표시·카드 다시 그리기 ──────────────────────────────────── */
+  function p3Msg(kind, text) { P3.lookup = { kind: kind || '', text: text || '' }; P3.cardDirty = true; scheduleEnhance(); }
 
   function fillManualFromSite(site) {
     var m = P3.manual;
@@ -678,7 +719,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     if (zs.length === 1 && zs[0].area == null) zs[0].area = area;
     var bcr = numv(m.bcr), far = numv(m.far);
     var raw = {
-      address: (m.addr || '').trim() || null, jibun: (m.jibun || '').trim() || null, pnu: null, sido: null, sgg: null, region: null,
+      address: (m.addr || '').trim() || (m.jibun || '').trim() || null, jibun: (m.jibun || '').trim() || null, pnu: null, sido: null, sgg: null, region: null,
       siteArea: area, zones: zs, overlays: [], districtUnitPlan: false, baseDate: V2.baseDate, targetUse: P3.targetUse,
       useAprDay: m.useAprDay || null, heightLimit: numv(m.heightLimit), roadWidth: numv(m.roadWidth),
       projectName: (m.projectName || '').trim() || null,
@@ -687,17 +728,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     return { site: normalizeClientSite(raw, P3.targetUse) };
   }
 
-  function runPlan3() {
-    var site = P3.site;
-    if (!site) { P3.result = null; P3.err = '먼저 지번 조회 · 예시 필지 선택 또는 직접 입력으로 대지를 확정하세요.'; return false; }
-    try {
-      var r = P3E.evaluate(site, { baseDate: V2.baseDate });
-      if (!r || !r.ok) { P3.result = null; P3.err = (r && r.error) || '3안을 만들지 못했습니다.'; return false; }
-      P3.result = r; P3.err = ''; P3.alt = P3.alt || 'A'; P3.dtab = P3.dtab || 'rules';
-      return true;
-    } catch (e) { P3.result = null; P3.err = '3안 계산 오류: ' + (e && e.message ? e.message : e); return false; }
-  }
-
+  /* ── 지번 조회 / 예시 필지 선택 ──────────────────────────────────── */
   function pickMock(key) {
     var m = MOCKS[key]; if (!m) return;
     var raw = JSON.parse(JSON.stringify(m)); raw.baseDate = V2.baseDate;
@@ -705,16 +736,15 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     P3.targetUse = site.targetUse || P3.targetUse;
     fillManualFromSite(site);
     P3.site = site; P3.src = 'mock';
-    P3.lookup = { kind: 'ok', text: '내장 예시 필지(' + key + ') — 사내 DataHub 실조회가 아닌 Mock 데이터입니다.' };
-    runPlan3(); renderPlan3();
-    setTimeout(function () { var el = document.getElementById('p3Out'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40);
+    P3.lookup = { kind: '', text: '예시 필지 선택됨 — ⚡ A·B·C 3안 자동 생성을 누르세요.' };
+    P3.cardDirty = true; scheduleEnhance();
   }
 
-  function doLookup() {
+  function doLookup(thenGenerate) {
     var q = (P3.manual.addr || '').trim();
-    if (!q) { P3.lookup = { kind: 'err', text: '주소·지번을 입력하세요 (예: 서울특별시 관악구 신림동 123-4).' }; renderPlan3(); return; }
-    if (location.protocol === 'file:') { P3.lookup = { kind: 'err', text: '파일로 열어서는 지번 조회 API(/api/site/lookup)를 쓸 수 없습니다 — 아래 내장 예시 필지(Mock 5종)를 고르거나 직접 입력해 3안을 만드세요.' }; renderPlan3(); return; }
-    P3.lookup = { kind: '', text: '지번 조회 중… (/api/site/lookup)' }; renderPlan3();
+    if (!q) { p3Msg('err', '주소·지번을 입력하세요 (예: 서울특별시 관악구 신림동 123-4).'); return; }
+    if (location.protocol === 'file:') { p3Msg('err', '파일로 열면 지번 조회를 쓸 수 없습니다 — 예시 필지나 직접 입력을 쓰세요.'); return; }
+    p3Msg('', '지번 조회 중…');
     var url = '/api/site/lookup?address=' + encodeURIComponent(q) + '&targetUse=' + encodeURIComponent(P3.targetUse) + '&baseDate=' + encodeURIComponent(V2.baseDate);
     fetch(url, { headers: { 'Accept': 'application/json' } })
       .then(function (res) { return res.json().then(function (j) { return { status: res.status, ok: res.ok, j: j || {} }; }); })
@@ -724,27 +754,146 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
           P3.site = s; P3.src = x.j.mode === 'mock' ? 'api-mock' : 'live';
           fillManualFromSite(s);
           var w = (x.j.warnings || []).join(' ');
-          P3.lookup = { kind: 'ok', text: (x.j.mode === 'mock' ? '[mock] ' : '[DataHub] ') + (w || '조회 완료') };
-          runPlan3(); renderPlan3();
+          P3.lookup = { kind: 'ok', text: (x.j.mode === 'mock' ? '[mock] ' : '[DataHub] ') + (w || '조회 완료 — ⚡ A·B·C 3안 자동 생성을 누르세요.') };
+          P3.cardDirty = true; scheduleEnhance();
+          if (thenGenerate) generateABC();
         } else {
           var msg = (x.j && (x.j.message || x.j.error)) || ('조회 실패 (' + x.status + ')');
-          P3.lookup = { kind: 'err', text: msg + ' — 아래 내장 예시 필지(Mock 5종)를 고르거나 직접 입력해 3안을 만드세요.' };
-          renderPlan3();
+          p3Msg('err', String(msg).slice(0, 110) + ' — 예시 필지나 직접 입력을 쓰세요.');
         }
       })
-      .catch(function () {
-        P3.lookup = { kind: 'err', text: '서버 연결 없음(또는 DataHub 미설정) — 아래 내장 예시 필지(Mock 5종)를 고르거나 직접 입력해 3안을 만드세요.' };
-        renderPlan3();
-      });
+      .catch(function () { p3Msg('err', '지번 조회 서버에 연결할 수 없습니다 — 예시 필지나 직접 입력을 쓰세요.'); });
   }
 
-  function runFromManual() {
+  /* ── Plan3 결과 → 규모검토 장면(P 스냅샷) ──────────────────────────
+   * 규모검토 계산(PlanApp.compute)이 Plan3의 숫자와 같은 뼈대가 되도록 맞춘다.
+   *   지상연면적 = 공급합(타입) + 부대시설 + 비주거(지상) → 용적률 = Plan3 farPct
+   *   타입의 벽체공유 = (지상 목표 − 부대·비주거 − 전용합 − 코어공용 30%) ÷ 세대수
+   *   주차배수 = (Plan3 계획 주차 − 비주거 법정) ÷ 세대수, 대당면적 42㎡(40×1.05 복도) */
+  function altToSceneD(key, r, site) {
+    var a = r.alternatives && r.alternatives[key]; if (!a || !a.overview) return null;
+    var ov = a.overview, oi = ov.input || {}, p = a.plan || {};
+    var region = regionCode(site || r.site);
+    var amenSum = Math.round((ov.amen || []).reduce(function (s, f) { return s + (+f.plan || 0); }, 0) * 100) / 100;
+    var uses = ov.uses || [];
+    var ovTypes = ov.types || [];
+    // 비주거(지상) — mixed 의 nonhousing, 그리고 타입이 없는 유형(지산 등)의 지원시설·근린생활시설
+    var nonHousing = uses.filter(function (u) {
+      return u.kind === 'nonhousing' || (ovTypes.length === 0 && uses.length > 1 && /근린생활|지원시설/.test(u.name || ''));
+    });
+    var nonHArea = Math.round(nonHousing.reduce(function (s, u) { return s + (+u.area || 0); }, 0) * 10) / 10;
+    var farArea = +oi.farArea || 0;
+    var core = 30, types = [], amenUse = amenSum;
+    if (ovTypes.length) {
+      var exclSum = ovTypes.reduce(function (s, t) { return s + t.count * t.excl; }, 0);
+      var cntAll = ovTypes.reduce(function (s, t) { return s + t.count; }, 0);
+      // 규모검토의 부대복리 법정 합계(amenLegal)가 Plan3 부대계획보다 크면 법정값으로 올린다(검산 부적합 방지)
+      try {
+        if (PA && PA.amenLegal && cntAll > 0) {
+          var legalAmen = +(PA.amenLegal(cntAll, region === '가', null).합계) || 0;
+          if (legalAmen > amenUse) amenUse = Math.ceil(legalAmen * 100) / 100;
+        }
+      } catch (e) {}
+      var targetSupply = farArea - amenUse - nonHArea;
+      var wallPer = cntAll ? (targetSupply - exclSum - exclSum * core / 100) / cntAll : 0;
+      if (!(wallPer >= 0)) { core = 0; wallPer = cntAll ? (targetSupply - exclSum) / cntAll : 0; }
+      if (!(wallPer >= 0)) wallPer = 0;
+      // 내림(floor) — 반올림으로 용적률 상한(예: 300%)을 살짝 넘어 '부적합'이 되지 않게
+      var wallR = String(Math.floor(wallPer * 100) / 100);
+      types = ovTypes.map(function (t) { return { 구분: '분양', 세대수: String(t.count), 전용: String(t.excl), 벽체공유: wallR }; });
+    } else {
+      // 지식산업센터·근린생활시설 — Plan3에 타입이 없어 areaByUse(호실)로 타입을 만든다(공용 0).
+      core = 0;
+      var kTypes = [];
+      uses.forEach(function (u) {
+        if (nonHousing.indexOf(u) >= 0) return;
+        var ua = null;
+        if (/제조형|공장/.test(u.name)) ua = 150; else if (/업무형/.test(u.name)) ua = 70; else if (/지식산업센터/.test(u.name)) ua = 150;
+        else if (/근린생활|지원시설/.test(u.name)) ua = 80; else if (/오피스텔/.test(u.name)) ua = 30;
+        if (!ua) return;
+        var n = Math.floor((+u.area || 0) / ua);
+        if (n > 0) kTypes.push({ area: +u.area || 0, count: n });
+      });
+      var kCnt = kTypes.reduce(function (s, t) { return s + t.count; }, 0);
+      try {
+        if (PA && PA.amenLegal && kCnt > 0) { var la2 = +(PA.amenLegal(kCnt, region === '가', null).합계) || 0; if (la2 > amenUse) amenUse = Math.ceil(la2 * 100) / 100; }
+      } catch (e) {}
+      var targetH = farArea - nonHArea - amenUse;
+      var areaSumK = kTypes.reduce(function (s, t) { return s + t.area; }, 0);
+      if (kTypes.length && areaSumK > 0 && targetH > 0) {
+        types = kTypes.map(function (t) {
+          var per = targetH * t.area / areaSumK / t.count;
+          return { 구분: '분양', 세대수: String(t.count), 전용: String(Math.floor(per * 100) / 100), 벽체공유: '0' };
+        });
+      } else if (p.units > 0 && targetH > 0) {
+        types.push({ 구분: '분양', 세대수: String(p.units), 전용: String(Math.floor(targetH / p.units * 100) / 100), 벽체공유: '0' });
+      }
+    }
+    var cnt = types.reduce(function (s, t) { return s + (+t.세대수 || 0); }, 0);
+    var d = {
+      사업명: oi.name || '', 대지위치: oi.addr || '',
+      건폐율: nstr(oi.bcrLim), 용적률: nstr(oi.farLim), 기준용적률: '', 상한세대수: '',
+      지역: region, 설치제한지역: region === '가',
+      대지면적: nstr(oi.site), 건축면적: nstr(oi.bld),
+      코어공용: String(core), 기계전기: nstr(parseAmount(oi.mech)), 기타공용: '',
+      대당면적: '42', 주차배수: '', 비주거주차: '',
+      지하층수: nstr(oi.basements), 지상층수: nstr(oi.floors), 높이: nstr(oi.height),
+      높이상한: oi.heightLaw != null ? String(oi.heightLaw) : '', 층수상한: '',
+      부대시설: amenUse ? String(amenUse) : '', 조경계획: nstr(oi.landPlan), 공개공지계획: oi.pubPlan != null ? String(oi.pubPlan) : '',
+      부대가중: '1.1', 조경법정: region === '가' ? '' : '15',
+      타입: types,
+      비주거: nonHousing.map(function (u) { return { 용도: /노유자/.test(u.name) ? '노유자' : '근생', 층: '지상', 공급면적: String(Math.round(+u.area || 0)), 기타공용: '' }; }),
+      조례: null
+    };
+    // 주차배수 보정 — 규모검토의 계획 주차(세대수×배수 + 비주거 법정)가 Plan3 parkPlan 과 같아지도록
+    try {
+      var H = planHook();
+      if (PA && H && cnt > 0 && p.park && +p.park.plan > 0) {
+        var rr = PA.compute(H.toInput(d));
+        var legalNon = ((rr.주차 && rr.주차.법정근생) || 0) + ((rr.주차 && rr.주차.법정노유자) || 0);
+        var rem = (+p.park.plan) - legalNon;
+        if (rem > 0) d.주차배수 = String(Math.floor(rem / cnt * 1e4) / 1e4);
+      }
+    } catch (e) {}
+    return d;
+  }
+
+  function buildScenes(r, site) {
+    var out = [];
+    ['A', 'B', 'C'].forEach(function (k) { var d = altToSceneD(k, r, site); if (d) out.push({ name: '안 ' + k, d: d }); });
+    return out;
+  }
+
+  /* ── ⚡ A·B·C 3안 자동 생성 ──────────────────────────────────────── */
+  function generateABC(opt) {
+    opt = opt || {};
+    if (!P3.site) { p3Msg('err', '먼저 예시 필지를 고르거나 지번을 조회하세요.'); return false; }
+    var r = null;
+    try { r = P3E.evaluate(P3.site, { baseDate: V2.baseDate }); } catch (e) { r = { ok: false, error: '3안 계산 오류: ' + (e && e.message ? e.message : e) }; }
+    if (!r || !r.ok) { P3.result = null; P3.err = (r && r.error) || '3안을 만들지 못했습니다.'; p3Msg('err', P3.err); return false; }
+    P3.result = r; P3.err = ''; P3.gen++;
+    var scenes = buildScenes(r, P3.site);
+    if (!scenes.length) { p3Msg('err', '3안을 만들지 못했습니다.'); return false; }
+    var H = planHook(); if (!H) { p3Msg('err', '규모검토 화면을 찾지 못했습니다.'); return false; }
+    if (!opt.skipConfirm && planCurHasData() && !(P3.autoFilled && P3.lastScnStr && stableStr(H.P.scn) === P3.lastScnStr)) {
+      var ok = false;
+      try { ok = window.confirm('지금 규모검토 입력(안 구성 포함)을 이 지번의 A·B·C 3안으로 채울까요?'); } catch (e) {}
+      if (!ok) return false;
+    }
+    H.fill(scenes, opt.step !== undefined ? opt.step : 6, false);
+    P3.autoFilled = true; P3.altSel = 'A';
+    try { P3.lastScnStr = stableStr(H.P.scn); } catch (e) {}
+    P3.lookup = { kind: 'ok', text: 'A·B·C 3안을 규모검토에 채웠습니다 — 안 비교에서 확인하세요.' };
+    P3.cardDirty = true; P3.supDirty = true; scheduleEnhance();
+    toast2('A·B·C 3안을 규모검토에 채웠습니다');
+    return true;
+  }
+
+  function runManualGenerate() {
     var b = buildManualSite();
-    if (b.error) { P3.err = b.error; P3.result = null; P3.lookup = { kind: 'err', text: b.error }; renderPlan3(); toast2(b.error); return; }
+    if (b.error) { p3Msg('err', b.error); toast2(b.error); return; }
     P3.site = b.site; P3.src = 'manual';
-    P3.lookup = { kind: 'ok', text: '직접 입력한 땅 정보로 3안을 만들었습니다(기준일 ' + V2.baseDate + ').' };
-    runPlan3(); renderPlan3();
-    setTimeout(function () { var el = document.getElementById('p3Out'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40);
+    generateABC();
   }
 
   function appUse(u) {
@@ -752,6 +901,207 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     if (u === 'kic') return 'etc';
     if (u === 'neighborhood') return 'retail';
     return 'etc';
+  }
+
+  /* ── 보완 블록 — 결과(5) · 안 비교(6) 스텝 하단 ─────────────────── */
+  function curAlt() {
+    var H = planHook();
+    if (H && H.P && H.P.scn && H.P.scn[H.P.cur]) {
+      var nm = H.P.scn[H.P.cur].name || '';
+      var m = /^안\s*([ABC])(\b|\s|$)/.exec(nm);
+      if (m) return m[1];
+    }
+    return P3.altSel || 'A';
+  }
+
+  function pickAlt(k) {
+    P3.altSel = k;
+    var H = planHook();
+    if (H && H.P && H.P.scn) {
+      var idx = -1, re = new RegExp('^안\\s*' + k + '(\\b|\\s|$)');
+      for (var i = 0; i < H.P.scn.length; i++) if (re.test(H.P.scn[i].name || '')) { idx = i; break; }
+      if (idx >= 0 && idx !== H.P.cur) { var b = document.querySelector('#plScn [data-scn="' + idx + '"]'); if (b) { b.click(); P3.supDirty = true; scheduleEnhance(); return; } }
+    }
+    P3.supDirty = true; scheduleEnhance();
+  }
+
+  function shortAltName(a) { return String((a && a.name) || '').replace(/^[ABC]안\s*·\s*/, ''); }
+
+  function altSummaryCard(k, r, cur) {
+    var a = r.alternatives[k], p = a.plan || {};
+    var dg = a.rlawDigest || {};
+    var sum = dg.summary || (a.rlaw && a.rlaw.summary) || {};
+    var stops = dg.stops != null ? dg.stops : (a.rlaw && a.rlaw.stops ? a.rlaw.stops.length : 0);
+    var hit = a.thresholds ? a.thresholds.reviewHitCount : null;
+    var unitWord = p.unitWord || p.unitsKind || '세대';
+    return '<button type="button" class="p3s-card' + (k === cur ? ' on' : '') + '" data-p3pick="' + k + '" aria-pressed="' + (k === cur) + '">' +
+      '<span class="p3s-card-h"><span class="p3s-k">' + k + '</span><b>' + esc(shortAltName(a)) + '</b></span>' +
+      '<span class="p3s-kpis">' +
+        '<span><i>용적률</i><b>' + pctf(p.far) + '</b></span>' +
+        '<span><i>연면적</i><b>' + nf(p.gfa, 0) + '<u>㎡</u></b></span>' +
+        '<span><i>규모</i><b>지상 ' + esc(p.floors) + ' / 지하 ' + esc(p.basements) + '</b></span>' +
+        '<span><i>' + esc(unitWord) + '</i><b>' + nf(p.units, 0) + '</b></span>' +
+        '<span><i>심의·영향</i><b>' + (hit != null ? hit + '건' : '—') + '</b></span>' +
+        '<span><i>주차 계획/법정</i><b>' + nf(p.park && p.park.plan, 0) + ' / ' + nf(p.park && p.park.law, 0) + '</b></span>' +
+      '</span>' +
+      '<span class="p3s-card-f">PASS ' + (sum.pass || 0) + ' · FAIL ' + (sum.fail || 0) + ' · STOP ' + (sum.stop || 0) + ' · 안전 멈춤 ' + stops + '</span>' +
+    '</button>';
+  }
+
+  function siteStopHtml(s) {
+    return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">확인 필요</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || ('축 ' + (s.axis || ''))) + '</span></div>' +
+      '<div class="v2-stop-r"><b>' + esc(s.label || s.field || '') + '</b> — ' + esc(s.reason || '') + '</div></li>';
+  }
+
+  function rlawSupHtml(key, r) {
+    var a = (r.alternatives && r.alternatives[key]) || r.alternatives.A;
+    var l = a && a.rlaw; if (!l) return '';
+    var s = l.summary || {};
+    var stops = l.stops || [];
+    var cards = l.cards || [];
+    var order = { '확인필요': 0, '대상': 1, '비대상': 2 };
+    var sorted = cards.slice().sort(function (x, y) { return (order[x.state] == null ? 9 : order[x.state]) - (order[y.state] == null ? 9 : order[y.state]); });
+    var siteStops = (P3.site && P3.site.stopFields) || [];
+    var html = '';
+    html += '<div class="p3s-sum"><span class="v2-b st-pass">PASS ' + (s.pass || 0) + '</span><span class="v2-b st-fail">FAIL ' + (s.fail || 0) + '</span>' +
+      '<span class="v2-b st-stop">STOP ' + (s.stop || 0) + '</span><span class="v2-b st-na">NA ' + (s.na || 0) + '</span>' +
+      '<span class="p3s-sum-n">안전 멈춤 ' + stops.length + '건</span>' +
+      '<span class="p3s-sum-m">' + esc(a.name || '') + ' · 기준일 ' + esc(l.baseDate || V2.baseDate) + '</span></div>';
+    html += '<div class="p3s-badges v2-badges">' + badgesHtml(l) + '</div>';
+    html += '<div class="p3s-block"><div class="p3s-bt">확인 필요 (안전 멈춤) <b>' + stops.length + '</b>건</div>' +
+      (stops.length ? '<ul class="v2-stoplist">' + stops.map(stopItemHtml).join('') + '</ul>' : '<p class="v2-none">안전 멈춤 항목이 없습니다.</p>') + '</div>';
+    if (siteStops.length) html += '<details class="p3s-more" id="p3Stops"><summary>지번 조회에서 확인하지 못한 입력 ' + siteStops.length + '건</summary><ul class="v2-stoplist">' + siteStops.map(siteStopHtml).join('') + '</ul></details>';
+    html += '<div class="p3s-block"><div class="p3s-bt">학습 카드 <b>' + cards.length + '</b>장 <span>① 근거 법조문 · ② 단계 간 연계 이유 · ③ 확인 필요 포인트</span></div>' +
+      '<div class="p3s-cards">' + sorted.map(function (c, i) {
+        return '<details class="v2-cardx" data-cardid="' + esc(c.cardId || '') + '"' + ((c.state === '확인필요' || i === 0) ? ' open' : '') + '><summary>' + chipStateKr(c.state) + ' <code>' + esc(c.ruleId) + '</code> <b>' + esc(c.title || '') + '</b>' +
+          '<span class="v2-cid">' + esc(c.cardId || '') + '</span></summary>' + cardMiniHtml(c) + '</details>';
+      }).join('') + '</div></div>';
+    html += '<details class="p3s-more"><summary>R-LAW 16규칙 판정 상세 (' + ((l.rules || []).length) + ')</summary><div class="v2-rules">' + (l.rules || []).map(ruleHtml).join('') + '</div></details>';
+    return html;
+  }
+
+  function supHtml(step) {
+    if (!P3.result) return '';
+    var r = P3.result, cur = curAlt();
+    var site = r.site || P3.site || {};
+    var caps = r.caps || {};
+    var head = '<div class="p3s-head"><h3>법령 판정 · 학습 카드</h3>' +
+      '<span class="p3s-site">' + esc(site.jibun || site.address || '') + (caps.rlawZoneText ? ' · ' + esc(caps.rlawZoneText) : '') +
+        (caps.reliefApplied ? ' · 한시완화' : '') + (caps.provisional ? ' · 잠정(비서울)' : '') + '</span><span class="sp"></span>' +
+      ['A', 'B', 'C'].map(function (k) { return '<button type="button" class="p3s-altbtn" data-p3alt="' + k + '" aria-pressed="' + (k === cur) + '">' + k + '안</button>'; }).join('') +
+      '<button type="button" class="btn sm p3s-apply" data-applyalt="' + cur + '">이 안으로 개요 채우기 →</button></div>';
+    var body = '';
+    if (step === 6) body += '<div class="p3s-grid">' + ['A', 'B', 'C'].map(function (k) { return r.alternatives[k] ? altSummaryCard(k, r, cur) : ''; }).join('') + '</div>';
+    var tu = site.targetUse || (P3.site && P3.site.targetUse) || '';
+    var mismatch = (tu === 'kic' || tu === 'neighborhood') ? '지식산업센터·근린생활시설 — 규모검토 검산(주차 법정·85㎡ 이하 세대비)은 공동주택 기준이라 일부 항목이 부적합으로 보일 수 있습니다.'
+      : (tu === 'officetel' ? '오피스텔 — 규모검토 주차 법정은 공동주택 기준이라 주차대수 검산이 다를 수 있습니다.' : '');
+    if (mismatch) body += '<p class="p3s-warn">' + esc(mismatch) + '</p>';
+    body += rlawSupHtml(cur, r);
+    var notes = [].concat(caps.notes || [], r.notes || []);
+    if (notes.length) body += '<details class="p3s-more"><summary>계산 메모 (' + notes.length + ')</summary><p class="p3s-note">' + notes.map(esc).join('<br>') + '</p></details>';
+    return head + body;
+  }
+
+  function cardSig() {
+    var lk = P3.lookup ? ((P3.lookup.kind || '') + '|' + (P3.lookup.text || '')) : '';
+    var st = P3.site ? ((P3.site.address || '') + '|' + (P3.site.jibun || '') + '|' + (P3.site.siteArea || '') + '|' + (P3.site.zoneText || '') + '|' + P3.src) : '';
+    return [V2.baseDate, P3.targetUse, st, lk].join('~');
+  }
+  function supSig(step) {
+    var cur = curAlt();
+    var site = P3.site ? (P3.site.jibun || P3.site.address || '') : '';
+    return [step, P3.gen, cur, V2.baseDate, site].join('~');
+  }
+
+  function ensureCard() {
+    var s0 = document.querySelector('#planRoot [data-pl="0"]'); if (!s0) return;
+    var cur = s0.querySelector('#p3Card');
+    var sig = cardSig();
+    if (cur && !P3.cardDirty && cur.dataset.sig === sig) return;
+    var man = cur && cur.querySelector('.p3c-man');
+    if (man) P3.manualOpen = !!man.open;
+    var ae = document.activeElement;
+    if (cur && ae && cur.contains(ae) && ae.tagName === 'INPUT') { cur.dataset.sig = sig; P3.cardDirty = false; return; }
+    if (cur) cur.outerHTML = planCardHtml(); else s0.insertAdjacentHTML('afterbegin', planCardHtml());
+    var nc = s0.querySelector('#p3Card'); if (nc) nc.dataset.sig = sig;
+    P3.cardDirty = false;
+  }
+
+  function ensureSup(step) {
+    var sec = document.querySelector('#planRoot [data-pl="' + step + '"]'); if (!sec) return;
+    var old = sec.querySelector('#p3Sup' + step);
+    if (!P3.result || !planHasAnyData()) { if (old) old.remove(); return; }
+    var sig = supSig(step);
+    if (old && !P3.supDirty && old.dataset.sig === sig) return;
+    var node = old;
+    if (!node) { node = document.createElement('div'); node.id = 'p3Sup' + step; node.className = 'v2-p3sup'; sec.appendChild(node); }
+    node.dataset.sig = sig;
+    node.innerHTML = supHtml(step);
+  }
+
+  function enhance() {
+    var root = document.getElementById('planRoot'); if (!root || root.hidden) return;
+    ensureCard();
+    ensureSup(5);
+    ensureSup(6);
+    P3.supDirty = false;
+  }
+
+  var enhancePending = false;
+  function scheduleEnhance() {
+    if (enhancePending) return;
+    enhancePending = true;
+    var run = function () { enhancePending = false; try { enhance(); } catch (e) { try { console.error('[review_v2] enhance — ' + (e && e.message ? e.message : e)); } catch (x) {} } };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else setTimeout(run, 16);
+  }
+
+  function onP3Click(e) {
+    var t = e.target && e.target.closest ? e.target.closest('button') : null; if (!t) return;
+    if (t.id === 'plNew' || t.id === 'plDel') { P3.result = null; P3.gen++; P3.autoFilled = false; P3.lastScnStr = ''; P3.supDirty = true; scheduleEnhance(); return; }
+    if (t.dataset.mock) { pickMock(t.dataset.mock); return; }
+    if (t.id === 'p3Lookup') { doLookup(false); return; }
+    if (t.id === 'p3Run') {
+      if (P3.site) generateABC();
+      else if ((P3.manual.addr || '').trim()) doLookup(true);
+      else p3Msg('err', '예시 필지를 고르거나 주소·지번을 입력하세요.');
+      return;
+    }
+    if (t.id === 'p3RunManual') { runManualGenerate(); return; }
+    if (t.id === 'p3AddZone') { P3.manual.zones.push({ key: 'z2il', area: '' }); P3.cardDirty = true; scheduleEnhance(); return; }
+    if (t.dataset.delzone != null) { P3.manual.zones.splice(+t.dataset.delzone, 1); if (!P3.manual.zones.length) P3.manual.zones.push({ key: 'z3il', area: '' }); P3.cardDirty = true; scheduleEnhance(); return; }
+    if (t.dataset.p3pick) { pickAlt(t.dataset.p3pick); return; }
+    if (t.dataset.p3alt) { pickAlt(t.dataset.p3alt); return; }
+    if (t.dataset.applyalt) { applyAltToProject(t.dataset.applyalt); return; }
+  }
+
+  function onP3Input(e) {
+    var el = e.target; if (!el) return;
+    if (el.id === 'p3Addr') { P3.manual.addr = el.value; return; }
+    if (el.dataset && el.dataset.m) { P3.manual[el.dataset.m] = el.value; return; }
+    if (el.dataset && el.dataset.zarea != null) { P3.manual.zones[+el.dataset.zarea].area = el.value; return; }
+  }
+
+  function onP3Change(e) {
+    var el = e.target; if (!el) return;
+    if (el.id === 'p3Base') { setBaseDate(el.value); return; }
+    if (el.id === 'p3Use') { P3.targetUse = el.value; return; }
+    if (el.dataset && el.dataset.zopt != null) { P3.manual.zones[+el.dataset.zopt].key = el.value; return; }
+    if (el.dataset && el.dataset.m === 'useAprDay') { P3.manual.useAprDay = el.value; return; }
+  }
+
+  function installPlanObserver() {
+    var root = document.getElementById('planRoot'); if (!root) return;
+    if (!root.__p3bound) {
+      root.__p3bound = 1;
+      root.addEventListener('click', onP3Click);
+      root.addEventListener('input', onP3Input);
+      root.addEventListener('change', onP3Change);
+      if (window.MutationObserver) {
+        root.__p3mo = new MutationObserver(function () { scheduleEnhance(); });
+        root.__p3mo.observe(root, { childList: true, subtree: true });
+      }
+    }
+    scheduleEnhance();
   }
 
   /* 이 안으로 개요 채우기 — alt.overview(ovw-v1)를 4단계 프로젝트(S.cur.input)로 반영하고 4단계로 이동 */
@@ -875,46 +1225,6 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
   }
 
   /* ── 화면 전환 · 이벤트 ──────────────────────────────────────────── */
-  function planRootEl() { return document.getElementById('planRoot'); }
-  function plan3El() { return document.getElementById('plan3Root'); }
-
-  function setPlanTab(mode) {
-    var pr = planRootEl(), p3 = plan3El(), bar = document.getElementById('planModeBar');
-    if (!pr || !p3) return;
-    if (mode === 'plan3') { pr.hidden = true; p3.hidden = false; renderPlan3(); }
-    else { p3.hidden = true; pr.hidden = false; }
-    if (bar) $$('button[data-pmode]', bar).forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.pmode === mode)); });
-  }
-
-  function wirePlan3() {
-    var root = plan3El(); if (!root) return;
-    root.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('button') : null; if (!t) return;
-      if (t.dataset.mock) { pickMock(t.dataset.mock); return; }
-      if (t.id === 'p3Lookup') { doLookup(); return; }
-      if (t.id === 'p3Run') { runFromManual(); return; }
-      if (t.id === 'p3AddZone') { P3.manual.zones.push({ key: 'z2il', area: '' }); renderPlan3(); return; }
-      if (t.dataset.delzone != null) { P3.manual.zones.splice(+t.dataset.delzone, 1); if (!P3.manual.zones.length) P3.manual.zones.push({ key: 'z3il', area: '' }); renderPlan3(); return; }
-      if (t.dataset.applyalt) { applyAltToProject(t.dataset.applyalt); return; }
-      if (t.dataset.detalt) { P3.alt = t.dataset.detalt; P3.dtab = 'rules'; renderPlan3(); var d = document.getElementById('p3Detail'); if (d && d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (t.dataset.dalt) { P3.alt = t.dataset.dalt; renderPlan3(); return; }
-      if (t.dataset.dtab) { P3.dtab = t.dataset.dtab; renderPlan3(); return; }
-    });
-    root.addEventListener('input', function (e) {
-      var el = e.target; if (!el) return;
-      if (el.id === 'p3Addr') { P3.manual.addr = el.value; return; }
-      if (el.dataset && el.dataset.m) { P3.manual[el.dataset.m] = el.value; return; }
-      if (el.dataset && el.dataset.zarea != null) { P3.manual.zones[+el.dataset.zarea].area = el.value; return; }
-    });
-    root.addEventListener('change', function (e) {
-      var el = e.target; if (!el) return;
-      if (el.id === 'p3Base') { setBaseDate(el.value); return; }
-      if (el.id === 'p3Use') { P3.targetUse = el.value; return; }
-      if (el.dataset && el.dataset.zopt != null) { P3.manual.zones[+el.dataset.zopt].key = el.value; renderPlan3(); return; }
-      if (el.dataset && el.dataset.m === 'useAprDay') { P3.manual.useAprDay = el.value; return; }
-    });
-  }
-
   function wireExcelReview() {
     var el = document.getElementById('engReview'); if (!el) return;
     el.addEventListener('click', function (e) {
@@ -935,26 +1245,24 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
     EX.files.forEach(function (f) {
       if (f.rex && f.rex.ok) { try { f.rlaw = RLAW.evaluate(f.rex, { baseDate: v }); } catch (e) { f.error = String((e && e.message) || e); } }
     });
-    if (P3.site) runPlan3();
+    var H = planHook();
+    var wasAuto = false;
+    if (P3.autoFilled && P3.lastScnStr && H) { try { wasAuto = stableStr(H.P.scn) === P3.lastScnStr; } catch (e) {} }
+    if (P3.site) {
+      var r = null;
+      try { r = P3E.evaluate(P3.site, { baseDate: v }); } catch (e) { r = null; }
+      if (r && r.ok) {
+        P3.result = r; P3.gen++;
+        if (wasAuto && H) { var sc = buildScenes(r, P3.site); if (sc.length) { H.fill(sc, null, true); P3.autoFilled = true; try { P3.lastScnStr = stableStr(H.P.scn); } catch (e) {} } }
+      } else { P3.result = null; P3.err = (r && r.error) || ''; }
+    }
+    P3.cardDirty = true; P3.supDirty = true; scheduleEnhance();
     renderExcelReview();
-    renderPlan3();
     toast2('기준일을 ' + v + '(으)로 바꿔 다시 판정했습니다');
   }
 
   /* ── DOM 만들기 ─────────────────────────────────────────────────── */
   function buildDom() {
-    var pr = document.getElementById('planRoot');
-    if (pr && !document.getElementById('planModeBar')) {
-      var bar = document.createElement('div');
-      bar.id = 'planModeBar'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', '기획단계 구분');
-      bar.innerHTML = '<span class="pmb-l">기획단계</span>' +
-        '<button type="button" role="tab" data-pmode="plan" aria-selected="true">규모검토 <small>기존 기획단계</small></button>' +
-        '<button type="button" role="tab" data-pmode="plan3" aria-selected="false">새 땅 기획 3안 <small>지번 → A/B/C</small></button>';
-      pr.parentNode.insertBefore(bar, pr);
-      var p3 = document.createElement('div');
-      p3.id = 'plan3Root'; p3.hidden = true; p3.setAttribute('role', 'region'); p3.setAttribute('aria-label', '새 땅 기획 3안');
-      pr.parentNode.insertBefore(p3, pr.nextSibling);
-    }
     var w2 = document.querySelector('#step2 .w2');
     if (w2 && !document.getElementById('engReview')) {
       var er = document.createElement('section');
@@ -965,33 +1273,6 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
   }
 
   function wireChrome() {
-    var bar = document.getElementById('planModeBar');
-    if (bar) bar.addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('button[data-pmode]') : null; if (!b) return;
-      setPlanTab(b.dataset.pmode);
-    });
-    var bPlan = document.getElementById('bPlan');
-    if (bPlan) bPlan.addEventListener('click', function () {
-      var on = document.body.classList.contains('planmode');
-      var p3 = plan3El(), pr = planRootEl();
-      if (on) { // 켜짐 → 기존 규모검토 화면부터 (PlanUI 가 planRoot.hidden=false 를 이미 했다)
-        if (p3) p3.hidden = true;
-        if (pr) pr.hidden = false;
-        var bar2 = document.getElementById('planModeBar');
-        if (bar2) $$('button[data-pmode]', bar2).forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.pmode === 'plan')); });
-      } else if (p3) p3.hidden = true; // 꺼짐 → 새 땅 기획 3안도 닫는다(planRoot.hidden 은 PlanUI 가 true 로 둔다)
-    });
-    var home = document.getElementById('home');
-    if (home) home.addEventListener('click', function (e) {
-      var c = e.target.closest ? e.target.closest('[data-home],[data-hproj]') : null; if (!c) return;
-      setTimeout(function () {
-        if (!document.body.classList.contains('planmode')) return;  // 계획단계·일반 프로젝트로 갔으면 해당 화면이 뜬다
-        var pr = planRootEl(), p3 = plan3El(); if (!pr || !p3) return;
-        p3.hidden = true; pr.hidden = false;
-        var bar2 = document.getElementById('planModeBar');
-        if (bar2) $$('button[data-pmode]', bar2).forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.pmode === 'plan')); });
-      }, 0);
-    });
     // 엑셀 업로드 가로채기 — 기존 w1Ingest 를 감싸 R-EX·R-LAW 통합 검토를 함께 실행한다
     if (typeof window.w1Ingest === 'function' && !window.w1Ingest.__v2wrapped) {
       var orig = window.w1Ingest;
@@ -1020,20 +1301,21 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:10.5px;color:var(--sw-mut
   function boot() {
     injectCss();
     buildDom();
-    wirePlan3();
     wireExcelReview();
     wireChrome();
-    if (document.body.classList.contains('planmode')) { var p3 = plan3El(); if (p3) p3.hidden = true; }
+    installPlanObserver();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
   /* 시험·디버그용 손잡이 */
   V2.setBaseDate = setBaseDate;
-  V2.openPlan3 = function () { if (!document.body.classList.contains('planmode')) { var b = document.getElementById('bPlan'); if (b) b.click(); } setPlanTab('plan3'); };
-  V2.setPlanTab = setPlanTab;
+  V2.openPlan = function (step) {
+    if (!document.body.classList.contains('planmode')) { var b = document.getElementById('bPlan'); if (b) b.click(); }
+    if (step != null && window.PlanUI && window.PlanUI.v2) { try { window.PlanUI.v2.go(step); } catch (e) {} }
+  };
   V2.P3 = P3; V2.EX = EX;
-  V2.lookup = doLookup; V2.runPlan3 = runPlan3; V2.applyAlt = applyAltToProject; V2.pickMock = pickMock; V2.runExcelReview = runExcelReview;
+  V2.lookup = doLookup; V2.runPlan3 = generateABC; V2.generate = generateABC; V2.applyAlt = applyAltToProject; V2.pickMock = pickMock; V2.runExcelReview = runExcelReview;
   V2.engines = { rex: REX.VERSION, rlaw: RLAW.VERSION, plan3: P3E.VERSION };
   window.ReviewV2 = V2;
 })();
