@@ -1,5 +1,5 @@
 /*!
- * review_v2.js — 설계검토기 통합 UI v3.0 (2026-12-20)
+ * review_v2.js — 설계검토기 통합 UI v3.0.1 (2026-12-20)
  *
  *  · 단일 통합 4단계 위자드: ① 주소·기본조건 → ② 대지·면적 → ③ 타입·비주거·가정값 → ④ 결과
  *  · 예시 필지·지번을 한 번 넣으면 뒤 단계까지 모든 입력이 빈칸 없이 자동으로 채워진다.
@@ -61,7 +61,7 @@
   }
 
   /* ── 상태 ─────────────────────────────────────────────────────────── */
-  var V2 = { version: '3.0.0', baseDate: readBaseDate() };
+  var V2 = { version: '3.0.1', baseDate: readBaseDate() };
 
   var P3 = {
     targetUse: 'apt',
@@ -876,6 +876,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 #planRoot .v2-cf span{font-weight:500}
 #planRoot .v2-cf.bad{border-color:var(--warn,#B8421B);color:var(--warn,#B8421B)}
 #planRoot .v2-improw{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+#planRoot .v2-impnone{font-size:12px;color:var(--sw-mut,#4A4842)}
 #planRoot .v2-impb{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ap-line,rgba(20,20,19,.14));border-radius:999px;padding:4px 11px;font-size:12px;background:#fff;color:var(--sw-ink,#141413);white-space:nowrap;cursor:default}
 #planRoot .v2-impb b{font-weight:600}
 #planRoot .v2-impb i{font-style:normal;font-size:11px;opacity:.86}
@@ -1873,8 +1874,11 @@ input.v2-fixin:focus{outline:1.5px solid var(--sw-acc);outline-offset:0}
         chips.push('<span class="v2-cf' + (c.판정 === '적합' ? '' : ' bad') + '">' + okIco(c.판정 === '적합') + '<span>' + esc(t) + '</span></span>');
       });
     }
-    var items = ((imp && imp.items) || []).filter(function (it) { return it.tone !== 'stop'; });
-    items.sort(function (a, b) { var w = { hit: 0, warn: 1, ok: 2, na: 3 }; return (w[a.tone] == null ? 9 : w[a.tone]) - (w[b.tone] == null ? 9 : w[b.tone]); });
+    // 영향평가 · 인허가 대상 여부 — 실제 대상(hit)·설치제한 주의(warn)만 배지로 보여 주고 비대상·해당 없음 배지는 숨긴다(v3.0.1).
+    // 전부 비대상이면 「대상 항목 없음」 한 줄, 확인 필요(stop)만 남으면 영역을 숨긴다.
+    var allItems = (imp && imp.items) || [];
+    var items = allItems.filter(function (it) { return it.tone === 'hit' || it.tone === 'warn'; });
+    items.sort(function (a, b) { var w = { hit: 0, warn: 1 }; return (w[a.tone] == null ? 9 : w[a.tone]) - (w[b.tone] == null ? 9 : w[b.tone]); });
     var impHtml = items.map(function (it) {
       var name = it.id === 'eduLimit' ? '설치제한시설' : (it.label || IMP_SHORT[it.id] || '');
       var long = it.label || name;
@@ -1882,14 +1886,18 @@ input.v2-fixin:focus{outline:1.5px solid var(--sw-acc);outline-offset:0}
       var showLine = line && line !== '—' && String(line).length <= 48;
       return '<span class="v2-impb t-' + esc(it.tone || 'na') + '" title="' + esc(long + (it.detail ? ' — ' + it.detail : '') + (it.basis ? ' · ' + it.basis : '')) + '"><b>' + esc(name) + '</b> ' + esc(cleanUi(it.status)) + (showLine ? ' <i>' + esc(cleanUi(line)) + '</i>' : '') + '</span>';
     }).join('');
+    var impUndetermined = allItems.some(function (it) { return it.tone === 'stop'; });
+    var impBlock = '';
+    if (impHtml) impBlock = '<div class="v2-sec-h"><b>영향평가 · 인허가 대상 여부</b></div><div class="v2-improw">' + impHtml + '</div>';
+    else if (allItems.length && !impUndetermined) impBlock = '<div class="v2-sec-h"><b>영향평가 · 인허가 대상 여부</b></div><div class="v2-improw"><span class="v2-impnone">대상 항목 없음</span></div>';
     var notes = ((imp && imp.warnings) || []).slice();
     var bad = rr ? rr.검산.filter(function (c) { return c.판정 === '부적합'; }).length : 0;
     if (bad) notes.unshift('검산 부적합 ' + bad + '건 — 아래 「상세 검산」에서 확인');
     var noteHtml = notes.length ? '<ul class="v2-notes">' + notes.map(function (w) { return '<li>' + esc(cleanUi(w)) + '</li>'; }).join('') + '</ul>' : '';
-    if (!chips.length && !impHtml && !noteHtml) return '';
+    if (!chips.length && !impBlock && !noteHtml) return '';
     return '<div class="v2-conf">' +
       (chips.length ? '<div class="v2-sec-h"><b>법정 기준 충족</b></div><div class="v2-chips">' + chips.join('') + '</div>' : '') +
-      (impHtml ? '<div class="v2-sec-h"><b>영향평가 · 인허가 대상 여부</b></div><div class="v2-improw">' + impHtml + '</div>' : '') +
+      impBlock +
       noteHtml + '</div>';
   }
 
@@ -2422,7 +2430,12 @@ input.v2-fixin:focus{outline:1.5px solid var(--sw-acc);outline-offset:0}
     inp.resRatio = oi.resRatio != null ? String(oi.resRatio) : '';
     inp.bcrLim = sv(oi.bcrLim); inp.farLim = sv(oi.farLim); inp.bcrPlan = sv(oi.bcrPlan); inp.farPlan = sv(oi.farPlan);
     inp.parkPlan = sv(oi.parkPlan); inp.parkLaw = sv(oi.parkLaw); inp.parkDetail = oi.parkDetail || ''; inp.parkArea = sv(oi.parkArea);
-    inp.amen = oi.amen || ''; inp.mech = oi.mech || ''; inp.landPlan = sv(oi.landPlan); inp.pubPlan = sv(oi.pubPlan);
+    var mechIn = oi.mech || '';
+    // v3.0.1: 기계·전기실이 비어 있거나 숫자만 있으면 기본값(세대수·연면적 비율) 문자열로 채운다 — 2단계 「기계·전기·주차장」 카드
+    if (typeof window !== 'undefined' && typeof window.mechDefaultText === 'function' && !/[가-힣]/.test(mechIn)) {
+      try { var md0 = window.mechDefaultText(oi.hh, oi.gfa || oi.gfaUp); if (md0) mechIn = md0; } catch (e) { /* */ }
+    }
+    inp.amen = oi.amen || ''; inp.mech = mechIn; inp.landPlan = sv(oi.landPlan); inp.pubPlan = sv(oi.pubPlan);
     inp.heightLaw = sv(oi.heightLaw); inp.road = oi.road || ''; inp.memo = oi.memo || '';
     inp.bcrLim = sv(oi.bcrLim); inp.flags = inp.flags || {};
     inp.src = {};

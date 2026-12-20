@@ -2550,10 +2550,22 @@ tr.lr-grp td{font-size:11.5px;font-weight:700;color:#1F2937;background:#F5F4EF;p
 tr.lr-grp small{font-weight:400;color:#6f6a60;margin-left:6px}
 table.lrt th small{font-weight:400}
 table.lrt td{padding:3px 6px;border-bottom:1px solid rgba(20,20,19,.06);vertical-align:middle}
-.w2card .ovin table.lrt th:nth-child(1){width:104px}.w2card .ovin table.lrt th:nth-child(3){width:68px}.w2card .ovin table.lrt th:nth-last-child(3){width:68px}.w2card .ovin table.lrt th:nth-last-child(2){width:66px}.w2card .ovin table.lrt th:last-child{width:26px}
+.w2card .ovin table.lrt th:nth-child(1){width:152px}.w2card .ovin table.lrt th:nth-child(3){width:94px}.w2card .ovin table.lrt th:nth-last-child(3){width:94px}.w2card .ovin table.lrt th:nth-last-child(2){width:74px}.w2card .ovin table.lrt th:last-child{width:30px}
 .lrt td.lt-n input,.lrt td.lt-lg input,.lrt td.lt-v input,.lrt td.lt-f input{width:100%}
-.w2card .ovin table.lrt.hasf th:nth-child(4){width:58px}
+.w2card .ovin table.lrt.hasf th:nth-child(4){width:74px}
 .lrt td.lt-v{white-space:nowrap}.lrt td.lt-v input{width:calc(100% - 18px)}
+/* v3.0.1(2026-12-20) 2단계 주차·부대복리·환경조경 표: 구분·법정·층·계획 칸을 넓혀 글자·숫자 잘림 0 */
+#step2 #vInput .w2card table.lrt td{padding:3px 5px}
+#step2 #vInput .w2card table.lrt td.lt-n input{padding:2px 6px;font-size:12.5px;text-align:left}
+#step2 #vInput .w2card table.lrt td.lt-lg input{padding:2px 4px;font-size:12.5px}
+#step2 #vInput .w2card table.lrt td.lt-f input{padding:2px 2px;font-size:12px;text-align:center}
+#step2 #vInput .w2card table.lrt td.lt-v input{width:calc(100% - 17px);padding:2px 3px;font-size:12.5px}
+#step2 #vInput .w2card table.lrt td.lt-law .sl-std{width:100%;padding:2px 5px;font-size:11px}
+#step2 #vInput .w2card table.lrt td.lt-ok .lr-ok{font-size:11px;padding:1px 6px}
+#step2 #vInput .w2pair{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;padding:4px 2px 6px}
+#step2 #vInput .w2pair-col{min-width:0;border:1px solid var(--ap-line,#e5e2d9);border-radius:10px;padding:8px 12px;background:#FAF9F5}
+#step2 #vInput .w2pair-h{font-size:12px;font-weight:700;color:#4A4842;margin-bottom:4px}
+#step2 #vInput .w2pair-col .lr-rows{grid-template-columns:1fr}
 .lrt td.lt-law{font-size:10.5px;line-height:1.5;color:#6f6a60;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
 .lrt td.lt-law input.sl-std{width:100%;font-size:11px}.sl-nm{display:block;padding:5px 12px;border-radius:999px;background:#F5F4EF;font-size:13px;white-space:nowrap}.lrt td.lt-lg input.sl-ov{width:100%}.lrt td.lt-lg input.ro{text-align:right;font-family:var(--f-mono,monospace)}
 .pk2{display:flex;align-items:center;gap:8px}.pk2 .unit{flex:1;min-width:0}.pk2 b{font-weight:500;font-size:12px;color:#6f6a60;white-space:nowrap}.pk2 b.l2{margin-left:14px}
@@ -7355,8 +7367,9 @@ function floorTab(b, tpl, lay, Lr, pk, ratio = null) {
   const R = DONG_R;
   const dongs = lay.filter((d) => d.L);
   const n = dongs.length;
-  const W = dongs.some((d) => Object.keys(d.refuge).length) ? 5 : 4;
-  const dcT = W * n - 12; // 원본은 3개 동 × 4열, 15열 이후는 이만큼 민다
+  // v3.0.1(2026-12-20): 동마다 합계 1열로 축약(전용·벽체공용·코어 세부 열 생략), 헤더는 '101동' 하나
+  const W = 1;
+  const dcT = W * n - 12; // 원본은 3개 동 × 4열, 동이 n개면 15열 이후는 이만큼 민다
   const c = (k) => k + dcT;
   const fl = floorOrder(new Set(lay.flatMap((d) => [...d.mine])));
   const up = fl.filter((f) => isUp(f));
@@ -7371,6 +7384,7 @@ function floorTab(b, tpl, lay, Lr, pk, ratio = null) {
     const z = tr2 ?? tr1;
     sh.stamp(t, tr1, z, y - tr1, 0, texts, [1, 2]);
     for (let k = 0; k < n; k += 1) {
+      if (W === 1) { sh.stamp(t, tr1, z, y - tr1, k - 3, texts, [6, 6]); continue; }   // 동 합계 열 서식(원본 F열)만 한 칸씩 옮긴다
       sh.stamp(t, tr1, z, y - tr1, W * k, texts, [3, 5]);
       if (W === 5) sh.stamp(t, tr1, z, y - tr1, W * k + 1, texts, [5, 5]); // 피난안전구역 열 = 코어 열 서식
       sh.stamp(t, tr1, z, y - tr1, W * k + W - 4, texts, [6, 6]);
@@ -7378,6 +7392,7 @@ function floorTab(b, tpl, lay, Lr, pk, ratio = null) {
     sh.stamp(t, tr1, z, y - tr1, dcT, texts, [15, 42]);
   };
   stamp(1, 1, 6, "all");
+  if (W === 1) sh.setv(3, 3, "주거시설");   // 머리글 글자는 원본 C3 — 스탬프(F열)가 옮겨 오지 않는다
   sh.merges.push(`${A(3, 3)}:${A(3, c(29))}`); // 주거시설 머리글
   const T_ = `'${TOTAL}'!`;
   for (const [k, r] of [[16, 18], [18, 22], [19, 23]]) sh.setv(5, c(k), null, `${T_}$D$${Lr(r)}`);
@@ -7423,11 +7438,26 @@ function floorTab(b, tpl, lay, Lr, pk, ratio = null) {
   stamp(FT.dn, rDn, FT.tail, "all");
   const dr = rTot - FT.tot;
   const ref = (d, f, k) => `'${d.tab}'!${A(d.rowof.get(f), k + d.dc)}`;
+  // v3.0.1: 동 열을 합계 1열로 줄였으므로 설계 개요가 쓰는 전용·벽체공용·코어 합은 5.동별면적에서 바로 계산한다
+  const sumRefs = (fs, fn) => {
+    const a = [];
+    dongs.forEach((d) => [...d.rowof.keys()].filter(fs).forEach((f) => a.push(fn(d, f))));
+    return a.join("+") || "0";
+  };
+  const exUp = sumRefs(isUp, (d, f) => ref(d, f, L.ex));
+  const exDn = sumRefs((f) => !isUp(f), (d, f) => ref(d, f, L.ex));
+  const exAll = [exUp, exDn].filter((x) => x !== "0").join("+") || "0";
+  const wallAll = sumRefs(() => true, (d, f) => ref(d, f, L.wall));
+  const coreUp = sumRefs(isUp, (d, f) => `(${ref(d, f, L.core)}+${ref(d, f, L.c0 + 4)})`);
   const tail = [15, ...range(16, 41)];
   for (const [f, y] of rowof) {
     sh.setv(y, 2, typeof f === "number" ? f : !isUp(f) ? `지하 ${String(f).slice(1)}층` : String(f));
     dongs.forEach((d, k) => {
       const x0 = 3 + W * k;
+      if (W === 1) {   // 동 합계 1열 = 전용 + 벽체공용 + 코어(+기타 공용)
+        sh.setv(y, x0, null, d.mine.has(f) ? `${ref(d, f, L.ex)}+${ref(d, f, L.wall)}+${ref(d, f, L.core)}+${ref(d, f, L.c0 + 4)}` : 0);
+        return;
+      }
       if (d.mine.has(f)) {
         sh.setv(y, x0, null, ref(d, f, L.ex));
         sh.setv(y, x0 + 1, null, ref(d, f, L.wall));
@@ -7485,7 +7515,7 @@ function floorTab(b, tpl, lay, Lr, pk, ratio = null) {
   const wide = [15, 29, 40, 41]; // 소계·총계 열: 큰 사업에서 원본 폭이면 ####
   for (const k of range(15, 42)) spec.push([c(k), c(k), wide.includes(k) ? Math.max(cw.get(k)[0], 14) : cw.get(k)[0], cw.get(k)[1]]);
   sh.colspec = spec;
-  return { x0: range(0, n - 1).map((k) => 3 + W * k), W, c, up: rUp, dn: rDn, tot: rTot, dr };
+  return { x0: range(0, n - 1).map((k) => 3 + W * k), W, c, up: rUp, dn: rDn, tot: rTot, dr, exUp, exDn, exAll, wallAll, coreUp };
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -7575,7 +7605,8 @@ function summaryTab(b, tpl, rows, lay, urow, Lr, pk, fp, info = null, law = null
   const F_ = "'층별 개요'!";
   const Fl = (r, c_) => F_ + A(r, c_);
   const { c, up, dn, tot, W } = fp;
-  const dsum = (r, js) => fp.x0.flatMap((x0) => js.map((j) => Fl(r, x0 + j))).join("+") || "0"; // 동 열: 0 전용, 1 벽체, 2 코어(, 3 피난안전구역)
+  // v3.0.1: 층별 개요 동 열이 합계 1열로 줄어 전용·벽체·코어 합을 층별 개요에서 읽을 수 없다 → floorTab이 5.동별면적에서 만든 산식(fp.exUp/exDn/exAll/wallAll/coreUp)
+  const dsum = (r, js) => js.map((j) => (j === 0 ? (r === fp.dn ? fp.exDn : fp.exUp) : j === 1 ? fp.wallAll : fp.coreUp)).join("+");
 
   // 입력 탭 한 줄 = 항목·값(노란 칸)·설계 개요 주소. 설계 개요 칸은 참조 산식만
   inp = inp || b.add(INP);
@@ -7650,7 +7681,7 @@ function summaryTab(b, tpl, rows, lay, urow, Lr, pk, fp, info = null, law = null
 
   // 용도별 면적표(O~AA 3~17행): 공동주택 = 층별 개요 동 열·소계, 오피스텔·판매 = 오피스텔/판매 열 + 배분 표(부대·기전·주차)
   for (const [y, r] of [[5, up], [6, dn]]) {
-    pf(`R${y}`, dsum(r, [0]));
+    pf(`R${y}`, r === dn ? fp.exDn : fp.exUp);   // 공동주택 전용면적(지상·지하) — 5.동별면적 전용 합
     pf(`U${y}`, Fl(r, c(21))); pf(`V${y}`, Fl(r, c(27))); pf(`X${y}`, Fl(r, c(28)));
   }
   pf("S5", `${Fl(up, c(15))}-R5`); put("S6", 0); put("W5", 0); pf("W6", `${Fl(dn, c(15))}-R6`);
@@ -7739,7 +7770,7 @@ function summaryTab(b, tpl, rows, lay, urow, Lr, pk, fp, info = null, law = null
     pf(`K${s}`, `G${s}+I${s}`); pf(`S${s}`, `SUM(P${s}:R${s})`);
   }
   const core = range(2, W - 2); // 코어(+피난안전구역)
-  for (const [x, f] of [["D", `D${ys}+D${yrs}`], ["E", dsum(tot, [0])], ["G", dsum(tot, [1])], ["I", dsum(up, core)], ["K", `G${yt}+I${yt}`],
+  for (const [x, f] of [["D", `D${ys}+D${yrs}`], ["E", fp.exAll], ["G", fp.wallAll], ["I", fp.coreUp], ["K", `G${yt}+I${yt}`],
     ["M", Fl(up, c(15))], ["P", Fl(tot, c(21))], ["Q", Fl(tot, c(27))], ["R", Fl(dn, c(15))], ["S", `P${yt}+Q${yt}+R${yt}`],
     ["U", Fl(tot, c(28))], ["W", Fl(tot, c(29))], ["Y", `Y${ys}+Y${yrs}`]]) pf(`${x}${yt}`, f);
   for (const x of "EGIKMPQRSUWY") {
@@ -12751,10 +12782,13 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
     D46: 'landPlan', D47: 'pubPlan', D14: 'ecoPlan', J14: 'natPlan', D13: 'road',
   };
   const OVW_CSS = `
-#wOvwFull .ovw-duo{display:flex;gap:10px;align-items:flex-start}
+#wOvwFull .ovw-duo{display:flex;gap:10px;align-items:stretch}
 #wOvwFull .ovw-col{min-width:0;display:flex;flex-direction:column;gap:2px}
 #wOvwFull .ovw-col.c-l{flex:133.5 1 0}
 #wOvwFull .ovw-col.c-r{flex:155.5 1 0}
+#wOvwFull .ovw-col>.ovwt:last-child{flex:1 1 auto}
+#wOvwFull .ovwt.ovws td.lft{text-align:left;padding-left:5px}
+#wOvwFull .ovwt.ovws b.ok{color:#1B7F4B}#wOvwFull .ovwt.ovws b.bad{color:#C0392B}#wOvwFull .ovwt.ovws b.na{color:#8A8880}
 #wOvwFull .ovwt{width:100%;table-layout:fixed;border-collapse:collapse;background:#FFFFFF;font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:#181817;line-height:1.12}
 #wOvwFull .ovwt td{padding:0 2px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-size:8.4px;line-height:1.14;overflow:hidden;text-overflow:clip}
 #wOvwFull .ovwt td>span.ovc.ovnote{font-size:7.6px;line-height:1.08;letter-spacing:-.01em}
@@ -13209,19 +13243,25 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
   }
   // 기획단계 컴팩트 개요 — 값이 하나도 없는 묶음(정비기반시설·제외면적·획지, 생태면적, 오피스텔 분양표 …)은 줄째 뺀다.
   // 묶음은 rows(뺄 줄) 안의 값 칸이 전부 비어 있을 때만 빠진다. extra는 뺄 줄 밖이지만 함께 비어야 하는 칸, hide는 빠진 뒤 남는 줄에서 가릴 칸.
+  // v3.0.1(2026-12-20): 값이 없는 묶음을 과감히 접는다 — 제외면적(정비기반시설) 0이면 줄·칸 숨김, 획지 없으면 숨김,
+  //   주차 구분행 중 빈 줄(계획·법정 값이 모두 없는 줄) 숨김, 부대복리 빈 줄 숨김.
   const OVW_DROP = {
-    area: [{ rows: [4] }, { rows: [6, 7, 8, 10, 11], extra: ['I9', 'J9', 'K9', 'L9', 'M9'], hide: (r, c) => r === 9 && c >= 8 },
+    area: [{ rows: [4] },
+      { rows: [7, 8], extra: ['D7', 'F7', ...['I', 'J', 'K', 'L', 'M'].flatMap((x) => [`${x}7`, `${x}8`])] },
+      { rows: [10, 11], extra: [...['I', 'J', 'K', 'L', 'M'].flatMap((x) => [`${x}9`, `${x}10`, `${x}11`])] },
       { rows: [12] }, { rows: [13] }, { rows: [14] }, { rows: [16], hide: (r, c) => r === 15 && c >= 9 }, { rows: [21] }, { rows: [22] }],
-    park: [{ rows: [35, 36, 37, 38, 39, 40, 41, 42, 43, 44] }],
+    park: [35, 36, 37, 38, 39, 40, 41, 42, 43, 44].map((r) => ({ rows: [r], skipSpan: true })),
     use: [{ rows: [8, 9, 10, 11, 12, 13, 14] }, { rows: [8, 9, 10] }, { rows: [11, 12, 13] }],
+    amen: [24, 25, 26, 27, 28, 29, 30, 31, 32, 33].map((r) => ({ rows: [r], extra: [`V${r}`, `W${r}`] })),
     off: [{ rows: [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47] }],
   };
   function ovwCompact(L, b, V, editSet) {
-    const empty = (a) => { if (editSet && editSet.includes(a)) return false; const x = V[a]; return x === undefined || x === null || x === '' || x === 0; };   // 기준 글(fallback)은 값이 아니다
+    // 기준 글(fallback)·'-' 자리표시는 값이 아니다
+    const empty = (a) => { if (editSet && editSet.includes(a)) return false; const x = V[a]; return x === undefined || x === null || x === '' || x === 0 || (typeof x === 'string' && x.trim() === '-'); };
     const gone = new Set(), hides = [];
     for (const g of OVW_DROP[b.id] || []) {
       if (g.rows.some((r) => gone.has(r))) continue;
-      const vals = L.cells.filter(([r, c, , , , v]) => v && c >= b.c0 && c <= b.c1 && g.rows.includes(r));
+      const vals = L.cells.filter(([r, c, rs, , , v]) => v && c >= b.c0 && c <= b.c1 && g.rows.includes(r) && !(g.skipSpan && rs > 1));
       if (!vals.every(([, , , , , v]) => empty(v[0])) || (g.extra || []).some((a) => !empty(a))) continue;
       g.rows.forEach((r) => gone.add(r)); if (g.hide) hides.push(g.hide);
     }
@@ -13233,11 +13273,37 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
     const b = OVW_BLOCKS.find((x) => x.id === id), c = ovwCompact(L, b, V, editSet);
     if (!c.keep.size) return { html: '', sig: '' };
     let LL = L, hide = c.hide;
-    // 대지현황의 오른쪽(구역·정비기반시설·획지)이 통째로 빠지면 실사용 대지면적 줄이 휑해진다 — 평 환산으로 채운다
-    if (id === 'area' && c.keep.has(9) && c.hide(9, 8)) {
-      const cells = L.cells.filter(([r, cc]) => !(r === 9 && cc >= 6)).map((x) => (x[0] === 9 && x[1] === 4 ? [9, 4, 1, 4, ...x.slice(4)] : x));
-      cells.push([9, 8, 1, 2, '평 환산', null, 10], [9, 10, 1, 4, null, ['Z9', 'm2', '', '평'], 14]);
-      LL = { ...L, cells }; hide = (r, cc) => (r === 9 ? false : c.hide(r, cc));
+    const emp = (a) => { const x = V[a]; return x === undefined || x === null || x === '' || x === 0 || (typeof x === 'string' && x.trim() === '-'); };
+    // v3.0.1: 오른쪽 절반(열 8~13)이 비면 그 칸들을 접고, 왼쪽에서 오른쪽 끝에 닿는 값 칸을 표 끝(열 13)까지 늘린다.
+    //   대지현황 — 정비기반시설 합계 0이면 6~8행, 획지가 없으면 9~11행 / 주차시설 — 비주거(오피스텔·판매) 주차가 없으면 26~45행
+    let cutRows = null;
+    if (id === 'area') {
+      const infEmpty = ['I', 'J', 'K', 'L', 'M'].every((x) => emp(`${x}7`) && emp(`${x}8`));
+      const parcelEmpty = ['I', 'J', 'K', 'L', 'M'].every((x) => emp(`${x}9`) && emp(`${x}10`));
+      const rs = new Set();
+      if (infEmpty) [6, 7, 8].forEach((r) => rs.add(r));
+      if (parcelEmpty) [9, 10, 11].forEach((r) => rs.add(r));
+      if (rs.size) cutRows = rs;
+    } else if (id === 'park') {
+      const nonVals = ['L27', 'L29', 'L31', 'H34', 'H35', 'H36', 'H37', 'H38', 'H39', 'H40', 'H41', 'H42', 'H43', 'H44', 'H45', 'J45', 'L45'];
+      if (nonVals.every(emp) && emp('J32')) {
+        const rs = new Set();
+        for (let r = 26; r <= 45; r += 1) if (c.keep.has(r)) rs.add(r);
+        cutRows = rs;
+      }
+    }
+    if (cutRows && cutRows.size) {
+      const leftMax = new Map();
+      for (const [r, cc, , cs] of L.cells) if (cutRows.has(r) && cc < 8 && cc + cs - 1 >= 7) leftMax.set(r, Math.max(leftMax.get(r) || 0, cc));
+      const cells = [];
+      for (const x of L.cells) {
+        const [r, cc, rs, cs] = x;
+        if (cutRows.has(r) && cc >= 8) continue;
+        if (cutRows.has(r) && leftMax.get(r) === cc) cells.push([r, cc, rs, 14 - cc, ...x.slice(4)]);
+        else cells.push(x);
+      }
+      LL = { ...LL, cells };
+      const h0 = hide; hide = (r, cc) => h0(r, cc) || (cutRows.has(r) && cc >= 8);
     }
     // 규모·구조·건물높이 줄이 빠지면 용도 칸이 오른쪽까지 비므로 끝까지 늘린다
     if (id === 'area' && c.keep.has(15) && c.hide(15, 9)) {
@@ -13245,6 +13311,63 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
       const h0 = hide; hide = (r, cc) => (r === 15 ? false : h0(r, cc));
     }
     return { html: ovwBlockTable(LL, b, c.keep, V, hide), sig: id + ':' + [...c.keep].join(',') + (LL === L ? '' : '+') + ';' };
+  }
+  // 4단계 설계 개요·기획 개요 오른쪽 열 아래 — 값이 접혀 오른쪽 열이 비는 자리를 채우는 '환경·조경 · 법령 · 인허가 요약' (v3.0.1)
+  //   환경·조경·공개공지(siteRows: 생태면적·자연지반녹지·조경·공개공지) + 건폐율·용적률·높이·주차·부대복리 법정 대비 계획·판정.
+  function ovwSideSummary(V, opts) {
+    if (!LAY() || !V) return '';
+    const withEnv = !(opts && opts.env === false);
+    const vn = (a) => { const x = V[a]; if (x === undefined || x === null || x === '') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
+    const fmt = (n) => ovwNum(n, Math.abs(n - Math.round(n)) > 0.004 ? 2 : 0);
+    const rows = [];
+    if (withEnv) {
+      let c = null; try { c = calc(); } catch (e) { c = null; }
+      if (c) {
+        try {
+          (typeof siteRows === 'function' ? siteRows(c.i, c) : []).forEach((r) => {
+            if (!(r.show || r.legal != null)) return;
+            const pl = num(c.i[r.pk]);
+            const plan = pl == null ? '—' : `${ovwNum(pl, 2)}㎡${(c.site && pl) ? ` (${ovwNum(pl / c.site * 100, 2)}%)` : ''}`;
+            const legal = r.legal == null ? (r.ru && r.ru.unreg ? '조례 미등록' : '—') : `${ovwNum(r.legal, 2)}㎡`;
+            rows.push([r.name, legal, plan, r.tx || '—', r.st || 'na']);
+          });
+        } catch (e) { /* */ }
+      }
+    }
+    // 법정 한도·의무 — 표에 그리는 값(V)을 그대로 쓴다(기획 개요 시트와 4단계 개요가 같은 값)
+    const need = (lab, lawA, planA, unit) => {
+      const law = vn(lawA), plan = vn(planA);
+      if (law == null && plan == null) return;
+      const st = law == null || plan == null ? 'na' : (plan >= law - 1e-9 ? 'ok' : 'bad');
+      rows.push([lab, law == null ? '—' : `${fmt(law)}${unit} 이상`, plan == null ? '—' : `${fmt(plan)}${unit}`, st === 'na' ? '—' : (st === 'ok' ? '충족' : '부족'), st]);
+    };
+    const lim = (lab, lawA, planA, unit, mul) => {
+      const law = vn(lawA), p0 = vn(planA), plan = p0 == null ? null : p0 * (mul || 1);
+      if (law == null && plan == null) return;
+      const st = law == null || plan == null ? 'na' : (plan <= law + 1e-9 ? 'ok' : 'bad');
+      rows.push([lab, law == null ? '—' : `${fmt(law)}${unit} 이하`, plan == null ? '—' : `${fmt(plan)}${unit}`, st === 'na' ? '—' : (st === 'ok' ? '충족' : '초과'), st]);
+    };
+    // 비율 칸은 화면마다 단위가 다르다 — 4단계 V: L18·E25=소수(0.14), J18=퍼센트(60) / 기획 V: J18=소수(0.5), H25='250% 이하' 글
+    const limPct = (lab, lawA, planA) => {
+      let law = vn(lawA);
+      if (law == null && typeof V[lawA] === 'string') { const m = /(\d+(?:\.\d+)?)/.exec(V[lawA]); if (m) law = Number(m[1]); }
+      if (law != null && Math.abs(law) < 3) law *= 100;
+      const p0 = vn(planA), plan = p0 == null ? null : (Math.abs(p0) < 3 ? p0 * 100 : p0);
+      if (law == null && plan == null) return;
+      const st = law == null || plan == null ? 'na' : (plan <= law + 1e-6 ? 'ok' : 'bad');
+      rows.push([lab, law == null ? '—' : `${fmt(law)}% 이하`, plan == null ? '—' : `${fmt(plan)}%`, st === 'na' ? '—' : (st === 'ok' ? '충족' : '초과'), st]);
+    };
+    limPct('건폐율', 'J18', 'L18');
+    limPct('용적률', 'H25', 'E25');
+    lim('건물 높이', 'J16', 'L16', 'm');
+    need('주차대수', 'M27', 'D45', '대');
+    need('부대복리시설', 'V34', 'W34', '㎡');
+    if (!rows.length) return '';
+    return `<table class="ovwt ovws"><colgroup><col style="width:25%"><col style="width:27%"><col style="width:28%"><col style="width:20%"></colgroup><tbody>`
+      + `<tr><td class="ovt" colspan="4">${withEnv ? '■ 환경·조경 · 법령 · 인허가 요약' : '■ 법령 · 인허가 요약'}</td></tr>`
+      + `<tr><td class="ovh">구분</td><td class="ovh">법정</td><td class="ovh">계획</td><td class="ovh">판정</td></tr>`
+      + rows.map(([nm, lg, pl, tx, st]) => `<tr><td class="ovl lft">${esc(nm)}</td><td class="ovn">${esc(lg)}</td><td class="ovn">${esc(pl)}</td><td class="ovn"><b class="${st}">${esc(tx)}</b></td></tr>`).join('')
+      + `</tbody></table>`;
   }
   // 상단 — 왼쪽 단(전체면적표·주차시설) + 오른쪽 단(용도별·부대복리·오피스텔). 섹션마다 표를 따로 그린다.
   function ovwTop(V) {
@@ -13257,7 +13380,7 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
     // 값이 없는 묶음(정비기반시설·오피스텔·판매시설 줄·오피스텔 분양표 등)은 줄째 접는다 — 입력은 2단계 탭에서(2026-12-17)
     const cb = (id) => ovwCompactBlock(L, id, V, null).html;
     const left = ['area', 'park'].map(cb).join('');
-    const right = ['use', 'amen', 'off'].map(cb).join('');
+    const right = ['use', 'amen', 'off'].map(cb).join('') + ovwSideSummary(V);   // v3.0.1: 오른쪽 열 빈 자리를 법령·인허가 요약으로 채운다
     return `<div class="ovw-duo"><div class="ovw-col c-l">${left}</div><div class="ovw-col c-r">${right}</div></div>`;
   }
   // 표 안의 값 칸만 다시 칠한다(입력 칸은 그대로 두어 포커스를 잃지 않는다)
@@ -13597,10 +13720,8 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
     // ── 열 정의(구분 칸 다음부터) — 값 배열 v[i]가 COLS[i]와 짝을 이룬다
     const nRes = res.length;
     const COLS = [];
-    for (let bi = 0; bi < nRes; bi += 1) {
-      COLS.push({ kind: 'res', bi, part: 'ex' }, { kind: 'res', bi, part: 'wall' },
-        { kind: 'res', bi, part: 'core' }, { kind: 'res', bi, part: 'sum', strong: true });
-    }
+    // v3.0.1(2026-12-20): 동마다 합계 1개 열만 — 전용·벽체공용·코어 세부 열 생략(헤더도 동 이름 하나)
+    for (let bi = 0; bi < nRes; bi += 1) COLS.push({ kind: 'res', bi, part: 'sum', strong: true });
     const I_RESSUM = COLS.length; COLS.push({ kind: 'sum', strong: true });
     const I_AMEN = COLS.length;
     DGO_AMEN.forEach(() => COLS.push({ kind: 'fac' }));
@@ -13639,11 +13760,10 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
         const c = m.get(k);
         if (!c) return;
         on[bi] = true;
-        const i = bi * 4;
         const core = Math.max(0, c.core - (ded.res[bi].get(k) || 0));
-        v[i] = c.ex; v[i + 1] = c.wall; v[i + 2] = core; v[i + 3] = c.ex + c.wall + core;
+        v[bi] = c.ex + c.wall + core;   // 동별 합계 1열
       });
-      v[I_RESSUM] = rc.reduce((a, _m, bi) => a + v[bi * 4 + 3], 0);   // 동별 '합계' 칸만 더한다
+      v[I_RESSUM] = rc.reduce((a, _m, bi) => a + v[bi], 0);   // 동별 합계 칸만 더한다
       let s = 0;
       amen.forEach((c, j) => { v[I_AMEN + j] = c.at.get(k) || 0; s += v[I_AMEN + j]; });
       v[I_AMENSUM] = s;
@@ -13699,8 +13819,9 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
     const WIDTHS = [];
     const HDR = [];
     for (let i = 0; i < nRes; i += 1) {
-      WIDTHS.push(54, 54, 54, 62);
-      HDR.push(['전용', '벽체공용', '코어', '합계'].map((t) => ({ g1: '주거시설', h2: d.res[i].name || '', h3: t })));
+      WIDTHS.push(74);
+      // v3.0.1: 동 합계 1열 — 헤더에 '합계' 하위 머리글 없이 '101동' 이름만
+      HDR.push([{ g1: '주거시설', h2: d.res[i].name || '', h3: null }]);
     }
     WIDTHS.push(72); HDR.push([{ g1: '주거시설', h2: '공동주택 소계', h3: null }]);
     WIDTHS.push(56, 66, 58, 60, 68, 58);
@@ -14465,16 +14586,19 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
   }
 
   /* ── ⑤ 특수 검토 ───────────────────────────────────────────────────────── */
-  const SPECIAL_TABS = [['rebuild', '재건축 검토'], ['rent', '임대주택'], ['pub', '공공기여'], ['park', '주차·부대복리']];
+  const SPECIAL_TABS = [['rebuild', '재건축 검토'], ['rent', '임대주택'], ['pub', '공공기여']];
   function viewSpecial() {
+    // v3.0.1(2026-12-20): 주차·부대복리 검산 박스는 위 「주차」 카드(구분별 표)로 통합 — 특수 검토에는 재건축·임대주택·공공기여만 둔다.
+    //   보여 줄 탭이 없으면(재건축·임대·공공기여 모두 해당 없음) 영역 자체를 숨긴다.
     const c = calc();
     const i = c.i;
     const rentOn = (i.type === 'redev' && i.redevKind !== 'rebuild') || i.owner === 'public' || c.rent > 0; // 재건축은 임대주택 의무가 없다(재개발만) — 2026-12-17
     const pubOn = i.type === 'redev' || infraSum() > 0 || parcels().length >= 2 || (num(i.pubPlan) || 0) > 0;
     const rebuildOn = i.type === 'redev' && i.redevKind === 'rebuild';
-    const view = { rebuild: rebuildOn ? specRebuild(c) : '', rent: rentOn ? specRent(c) : '', pub: pubOn ? specPublic(c) : '', park: specPark(c) };
+    const view = { rebuild: rebuildOn ? specRebuild(c) : '', rent: rentOn ? specRent(c) : '', pub: pubOn ? specPublic(c) : '' };
     const shown = SPECIAL_TABS.filter(([k]) => view[k]);
-    if (!shown.some(([k]) => k === subSpecial)) subSpecial = (shown[0] || ['park'])[0];
+    if (!shown.length) return '';
+    if (!shown.some(([k]) => k === subSpecial)) subSpecial = shown[0][0];
     const bar = `<div class="w4sub" role="tablist" aria-label="특수 검토 분류">
       ${shown.map(([k, label]) => `<button type="button" role="tab" data-w4spec="${k}" aria-selected="${k === subSpecial ? 'true' : 'false'}">${esc(label)}</button>`).join('')}
       <span class="grow"></span><span class="w4subnote">입력값으로 바로 다시 계산됩니다</span>
@@ -14620,58 +14744,6 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
     }
     return map;
   }
-  function specPark(c) {
-    const i = c.i;
-    const det = parseParkDetail(i.parkDetail);
-    const pick = (keys) => Object.entries(det).filter(([n]) => keys.some((k) => n.includes(k))).reduce((a, [, v]) => a + v, 0);
-    const plan = c.parkPlan;
-    const law = c.parkLaw;
-    const planTot = plan !== null ? plan : Object.values(det).reduce((a, v) => a + v, 0);
-    const ext = pick(['확장형']);
-    const fam = pick(['가족배려']);
-    const small = pick(['경형']);
-    const dis = pick(['장애인']);
-    const ev = pick(['전기차', '친환경']);
-    const rows = [];
-    // 구분별 계획이 없을 때(2026-12-17): 계획 총량이 있으면 법정 대수대로 나눠 담고(배분), 총량도 없으면 '계획 필요'로 둔다. 구분별 값이 있으면 그 값으로 충족만 본다.
-    const hasDet = Object.keys(det).length > 0, allot = !hasDet && planTot > 0, needPlan = !hasDet && !(planTot > 0);
-    const line = (label, need, got, basis, note) => {
-      if (allot && need !== null && (got === null || got === undefined)) got = Math.ceil(need - 1e-9);
-      const ok = got === null || got === undefined ? null : need === null ? null : got >= need - 1e-9;
-      const noTag = needPlan && need !== null ? '<span class="tag err">계획 필요</span>' : '<span class="tag na">—</span>';
-      rows.push(`<tr class="${ok === false ? 'miss' : ''}"><td>${esc(label)}</td><td>${need === null ? '—' : f0(need)}</td><td>${got === null || got === undefined ? '—' : f0(got)}${allot && need !== null && ok ? '<i class="tyr">배분</i>' : ''}</td><td>${ok === null ? noTag : ok ? '<span class="tag ok">충족</span>' : '<span class="tag err">부족</span>'}</td><td style="text-align:left;font-family:var(--f-body);font-size:11.5px;white-space:normal">${esc(basis)}${note ? ` · ${esc(note)}` : ''}</td></tr>`);
-    };
-    const base = planTot || law || 0;
-    if (det['일반'] || det['일반주차']) line('일반 주차', null, det['일반'] || det['일반주차'], '잔여 구분');
-    line('확장형 주차 (30% 이상)', base * 0.3, ext || null, '주차장법 시행규칙 제6조①14·제11조④');
-    if (c.seoul) {
-      line('가족배려 주차 (10% 이상)', base * 0.1, fam || null, '서울 주차장 조례 제25조의2①');
-      line('가족배려 확장형 (가족배려의 50% 이상)', (fam || base * 0.1) * 0.5, null, '같은 조 ③ — 구분 입력 필요');
-    }
-    line('경형 주차 (상한 10%)', null, small || null, '주차장법 시행령 별표1 비고12: 전체의 10%까지 인정');
-    line('장애인 전용 주차 (3% 이상)', base * 0.03, dis || null, '서울 주차장 조례 제25조①(설치기준 10대 미만 제외)');
-    line(`친환경차 전용구역 (5% 이상)`, c.evTotal ? Math.round(c.evTotal * 0.05) : null, ev || null, '환경친화적 자동차법 시행령 제18조의6①·③');
-    const amenOk = c.amenLegal === null || c.amenPlan === 0 ? null : c.amenPlan >= c.amenLegal - 0.01;
-    const amenTag = amenOk === null ? '<span class="tag na">—</span>' : amenOk ? '<span class="tag ok">충족</span>' : '<span class="tag err">부족</span>';
-    const must = [['경로당', 150], ['어린이집', 300], ['작은도서관', 500], ['다함께돌봄센터', 500]].map(([n, h]) => ((c.hh || 0) >= h ? n : null)).filter(Boolean);
-    return `<section class="spec" data-spec="park"><div class="spec-h"><b>주차 · 부대복리 · 친환경차 검산</b><span class="tag ${plan !== null && law !== null && plan >= law ? 'ok' : law === null ? 'na' : 'err'}">${law === null ? '값 없음' : plan === null ? '계획 미입력' : plan >= law ? `주차 충족 (${f0(plan)}/${f0(law)}대)` : `주차 부족 ${f0(law - plan)}대`}</span></div>
-      <div class="spec-b">
-        <div class="kv">
-          <div><span>계획 주차</span><b>${plan === null ? '—' : `${f0(plan)} 대`}</b></div>
-          <div><span>법정 주차 (계산)</span><b>${f0(law)} 대</b></div>
-          <div><span>주거 / 비주거 법정</span><b>${f0(c.parkRes)} / ${f0(c.parkNon)} 대</b></div>
-          <div><span>총주차 (친환경차 기준)</span><b>${f0(c.evTotal)} 대</b></div>
-          <div><span>친환경차 대상</span><b>${c.evTarget ? `전용구역·충전시설 각 ${f0(c.evNeed)}대·${f0(c.evNeed)}기` : '대상 아님'}</b></div>
-        </div>
-        <table><thead><tr><th>구분</th><th>법정(대)</th><th>계획(대)</th><th>판정</th><th>근거</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="5" class="na">주차 구분별 값을 입력하면 종류별 검산이 채워집니다.</td></tr>'}</tbody></table>
-        <table style="margin-top:10px"><thead><tr><th>부대복리 시설</th><th>법정(㎡)</th><th>계획(㎡)</th><th>판정</th><th>기준</th></tr></thead><tbody>
-          <tr class="${amenOk === false ? 'miss' : ''}"><td>주민공동시설 총량 + 필수시설</td><td>${c.amenLegal === null ? '—' : f2(c.amenLegal)}</td><td>${c.amenPlan ? f2(c.amenPlan) : '—'}</td><td>${amenTag}</td><td style="text-align:left;font-family:var(--f-body);font-size:11.5px;white-space:normal">${esc(c.seoul ? '주택건설기준 규정 제55조의2①, 서울 주택 조례 제8조의4①(×1.25)' : '주택건설기준 규정 제55조의2①(100~999세대 2.5㎡/세대, 1,000세대 이상 500㎡+2㎡/세대)')}</td></tr>
-          <tr><td>필수 시설 (세대수 기준)</td><td colspan="4" style="text-align:left;font-family:var(--f-body);font-size:12px">${must.length ? must.map(esc).join(' · ') : '경로당·어린이집·작은도서관·다함께돌봄 대상 아님'}</td></tr>
-        </tbody></table>
-        <div class="src">법정 주차 = 타입 전용면적·세대수 기준(최댓값)의 합 — 주택건설기준 규정 제27조①1${c.tier.mark ? `(${esc(c.tier.mark)} ${esc(c.tier.name)} 85㎡ 이하 1/${c.tier.low}·초과 1/${c.tier.high})` : ''}${c.seoul ? ' · 서울 주차장 조례 별표2 제5호(호실당 0.5~1대)' : ''}. 판매·업무 1/${c.seoul ? 100 : 150}㎡. 친환경차는 총주차 50대 이상이면서 100세대 이상 아파트·공중이용시설이 대상(영 제18조의5), 전용구역·충전시설 각각 5% 반올림(제18조의6①③·제18조의7②④).</div>
-      </div></section>`;
-  }
-
   /* ── 그리기·이벤트 ─────────────────────────────────────────────────────── */
   const VIEWS = () => ({ overview: viewOverview, dongs: viewDongOverview, elev: viewElev, input: viewInput, type: viewType, floor: viewFloorEdit, special: viewSpecial });
   const P = (p) => { const v = VIEWS()[p]; return v ? v() : ''; };
@@ -15213,7 +15285,8 @@ window.__OVW_LAYOUT={"cols":[1.5,11.125,11.0,11.0,11.0,11.0,11.0,11.0,11.0,11.0,
         return `<div class="plcard" data-card="park">${ovwBlockTable({ cols: [9, 30, 10, 10, 8], rows: [], cells }, { id: 'park', r0: 1, r1: r, c0: 1, c1: 5 }, null, V)}</div>`;
       };
       const left = tbl('area') + parkCard();
-      const right = ['use', 'amen', 'off'].map(tbl).join('');
+      const sumHtml = ovwSideSummary(V, { env: false });   // v3.0.1: 오른쪽 열 빈 자리 — 법령·인허가 요약(환경·조경은 왼쪽 주차 카드에 이미 있음)
+      const right = ['use', 'amen', 'off'].map(tbl).join('') + (sumHtml ? `<div class="plcard" data-card="lawsum">${sumHtml}</div>` : '');
       if (fullBottom) sig += 'x' + fullBottom.length + ';';
       return `<div id="plOvw" data-sig="${sig}"><div class="ovw-duo"><div class="ovw-col c-l">${left}</div><div class="ovw-col c-r">${right}</div></div>${fullBottom ? `<div class="pl-full">${fullBottom}</div>` : ''}</div>`;
     } finally { ovwRO = false; ovwPlanEdit = null; }
@@ -21396,9 +21469,18 @@ const LR = {
   parkArea: { unit: '㎡', floor: true, names: ['지하주차장'] },
   mech: { unit: '㎡', floor: true, names: ['전기실', '발전기실', '기계실', '정화조', '우수조', '실외기실'] },
 };
-function lrParse(text){
+function mechDefaultText(hh, gfa){
+  // v3.0.1(2026-12-20): 기계·전기실 기본값 — 세대수·연면적 기준 실무 표준(내장 예시 343세대·연면적 45,689㎡ → 전기실 180·발전기실 120·기계실 320·정화조 60 비율).
+  //   연면적 대비 전기실 0.40% · 발전기실 0.26% · 기계실 0.70% · 정화조 0.13%
+  let g = Number(gfa);
+  try { if (!(g > 0)) { const c = calc(); g = +(c && c.gfa) || 0; if (hh == null) hh = c && c.hh; } } catch (e) { /* */ }
+  if (!(g > 0)) return '';
+  const r = (x, lo) => Math.max(lo || 1, Math.round(x));
+  return `전기실 ${r(g * 0.0040, 30)} · 발전기실 ${r(g * 0.0026, 20)} · 기계실 ${r(g * 0.0070, 40)} · 정화조 ${r(g * 0.0013, 10)}`;
+}
+function lrParse(text, k){
   const out = [];
-  if (/^\s*\d[\d,]*(?:\.\d+)?\s*(?:㎡)?\s*$/.test(String(text || ''))) text = '지하주차장 ' + String(text).replace(/㎡/g, '').trim();   // 옛 숫자 하나 — 층 없는 줄로 보여 준다
+  if (k === 'parkArea' && /^\s*\d[\d,]*(?:\.\d+)?\s*(?:㎡)?\s*$/.test(String(text || ''))) text = '지하주차장 ' + String(text).replace(/㎡/g, '').trim();   // 옛 숫자 하나 — 층 없는 줄로 보여 준다(지하주차장만)
   for (const s of String(text || '').split(/[·;\n]+|,(?!\d)/)) {
     const t = s.trim(); if (!t) continue;
     const m = t.match(/^(.*?)\s*((?:지하|지상)\s*\d+\s*층|B\d+|\d+\s*층)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:㎡|대)?$/);
@@ -21419,38 +21501,39 @@ function lrRule(k, name, c){
   if (k === 'amen') {
     // 서울 주택 조례 별표1(시행 2026-10-01, 법제처 원문 2026-12-15 확인): [시작, 끝, 면적] — 마지막 구간 뒤는 마지막 면적 + 초과 세대당 add㎡
     const T = { gym: [[150, 300, 99], [300, 500, 198], [500, 1000, 330], [1000, 1500, 580], [1500, 2000, 725]], kid: [[300, 500, 198], [500, 1000, 330], [1000, 1500, 580], [1500, 2000, 725]], lib: [[500, 1000, 158], [1000, 1500, 203], [1500, 2000, 298]] };
-    const hit = (t, add) => { const last = t[t.length - 1]; if (hh >= last[1]) return { v: last[2] + (hh - last[1]) * add, lb: `${last[1].toLocaleString('ko-KR')}세대 이상: ${last[2]}㎡ + 초과 세대당 ${add}㎡` }; const b = t.find(x => hh >= x[0] && hh < x[1]); return b ? { v: b[2], lb: `${b[0].toLocaleString('ko-KR')}~${b[1].toLocaleString('ko-KR')}세대` } : null; };
-    const RG = '규정 제55조의2③', SO = '서울 주택 조례 별표1', noOrd = '면적은 시·도 주택 조례에 정함 없음(조회 2026-12-15) — 지자체 협의', no = lo => `${lo}세대 미만 — 설치 대상 아님`;
-    const seoulBand = (t, add, lo) => { const h = hh >= lo ? hit(t, add) : null; return h ? R(`${RG} · ${SO}(${h.lb})`, h.v, { req: true }) : null; };
-    if (/경로당|노인/.test(n)) { if (hh < 150) return R(no(150), null); if (!seoul) return R(`${RG}(150세대 이상) · ${noOrd}`, null, { req: true }); return seoulBand(T.gym, 0.2, 150) || R(RG, null, { req: true }); }
-    if (/어린이집|보육/.test(n)) { if (hh < 300) return R(no(300), null); if (!seoul) return R(`${RG}(300세대 이상) · ${noOrd}`, null, { req: true }); return seoulBand(T.kid, 0.2, 300) || R(RG, null, { req: true }); }
-    if (/도서관/.test(n)) {   // 사용자 결정(2026-12-15): 300~500세대는 총량제, 500세대 이상부터 서울 기준 면적
+    const hit = (t, add) => { const last = t[t.length - 1]; if (hh >= last[1]) return { v: last[2] + (hh - last[1]) * add, lb: `${last[1].toLocaleString('ko-KR')}세대↑ ${last[2]}+초과×${add}㎡` }; const b = t.find(x => hh >= x[0] && hh < x[1]); return b ? { v: b[2], lb: `${b[0].toLocaleString('ko-KR')}~${b[1].toLocaleString('ko-KR')}세대` } : null; };
+    const SO = '서울 조례 별표1', noOrd = '면적은 지자체 조례', no = lo => `${lo}세대↑ 아님`;
+    // v3.0.1: 법령·설치기준 문구를 실무자가 한눈에 보도록 짧게(예: 50세대↑ · 10+(세대-50)×0.05㎡ (한도 100㎡))
+    const seoulBand = (t, add, lo) => { const h = hh >= lo ? hit(t, add) : null; return h ? R(`${SO} (${h.lb})`, h.v, { req: true }) : null; };
+    if (/경로당|노인/.test(n)) { if (hh < 150) return R(no(150), null); if (!seoul) return R(`150세대↑ · ${noOrd}`, null, { req: true }); return seoulBand(T.gym, 0.2, 150) || R(SO, null, { req: true }); }
+    if (/어린이집|보육/.test(n)) { if (hh < 300) return R(no(300), null); if (!seoul) return R(`300세대↑ · ${noOrd}`, null, { req: true }); return seoulBand(T.kid, 0.2, 300) || R(SO, null, { req: true }); }
+    if (/도서관/.test(n)) {
       if (hh < 300) return R(no(300), null);
-      if (hh < 500) return R('300~500세대 — 총량제(법정 총량에 포함, 개별 면적 기준 없음)', null);
-      if (!seoul) return R(`${RG}(500세대 이상) · 도서관법 시행령 별표6: 33㎡ 이상`, 33, { req: true });
-      return seoulBand(T.lib, 0.1, 500) || R(RG, null, { req: true });
+      if (hh < 500) return R('300~500세대 · 총량제(개별 기준 없음)', null);
+      if (!seoul) return R('500세대↑ · 도서관법 별표6 33㎡↑', 33, { req: true });
+      return seoulBand(T.lib, 0.1, 500) || R(SO, null, { req: true });
     }
-    if (/돌봄/.test(n)) return hh < 500 ? R(no(500), null) : R('아동복지법 시행규칙 별표1의2: 전용 66㎡ 이상(500세대 이상)', 66, { req: true });
-    if (/관리사무소|관리동|방재/.test(n)) { const v = hh >= 50 ? Math.min(10 + (hh - 50) * 0.05, 100) : null; return R(hh < 50 ? no(50) : '규정 제28조: 10㎡ + 50세대 초과 세대당 0.05㎡ (100㎡ 한도)', v, { req: hh >= 50 }); }
-    if (/용역|휴게/.test(n)) return hh < 50 ? R(no(50), null) : R('산업안전보건법 시행규칙 별표21의2: 휴게시설 최소 6㎡', 6);
-    if (/운동/.test(n)) return hh < 500 ? R(no(500), null) : R(`${RG}: 500세대 이상 설치(면적 기준 없음)`, null, { req: true });
+    if (/돌봄/.test(n)) return hh < 500 ? R(no(500), null) : R('500세대↑ · 전용 66㎡ 이상', 66, { req: true });
+    if (/관리사무소|관리동|방재/.test(n)) { const v = hh >= 50 ? Math.min(10 + (hh - 50) * 0.05, 100) : null; return R(hh < 50 ? no(50) : '50세대↑ · 10+(세대-50)×0.05㎡ (한도 100㎡)', v, { req: hh >= 50 }); }
+    if (/용역|휴게/.test(n)) return hh < 50 ? R(no(50), null) : R('50세대↑ · 최소 6㎡', 6);
+    if (/운동/.test(n)) return hh < 500 ? R(no(500), null) : R('500세대↑ 설치 (면적 기준 없음)', null, { req: true });
     if (/놀이터/.test(n)) {
       if (hh < 150) return R(no(150), null);
-      if (hh < 300) return R(`${RG}: 150세대 이상 설치 · 150~300세대 미만 적정 면적(계획 ${lrN(hh ? 300 : 300)}㎡ 기준)`, null, { req: true });
-      const playV = hh < 1000 ? 200 + (hh - 300) * 1 : 500 + (hh - 1000) * 0.7;
-      return R(`${RG}: 150세대 이상 설치 · 지자체 주택 조례(예: 수원시) 300~1,000세대 200+(세대수−300)×1㎡ → ${lrN(playV)}㎡`, playV, { req: true });
+      if (hh < 300) return R('150세대↑ · 적정 면적 300㎡ 기준', null, { req: true });
+      if (hh < 1000) return R('150세대↑ · 300~1,000세대 200+(세대-300)×1㎡', 200 + (hh - 300) * 1, { req: true });
+      return R('150세대↑ · 1,000세대↑ 500+(세대-1,000)×0.7㎡', 500 + (hh - 1000) * 0.7, { req: true });
     }
     return R('법정 기준 없음 — 총량에 포함', null);
   }
   const base = c.parkPlan != null ? c.parkPlan : (c.parkLaw || 0), ev = c.evNeed || 0, ceil = x => Math.ceil(x - 1e-9);
-  if (/^일반/.test(n)) return R('구분별 의무 대수를 뺀 나머지 — 법정 총량은 아래 합계 줄에서 비교', null);
-  if (/확장/.test(n) && /가족/.test(n)) return R(seoul ? '서울 주차장 조례 제25조의2③: 확장형을 두면 가족배려의 50% 이상' : '법령 의무 없음 — 지자체 조례 확인', null, { part: 'famExt', min: 0.5 });
-  if (/가족/.test(n)) return R(seoul ? `서울 주차장 조례 제25조의2①: 주차 30대 이상이면 10% 이상 (가족배려 일반+확장 합계) → ${lrN(ceil(base * 0.1))}대` : '법령 의무 없음 — 가족배려·여성우선은 지자체 조례 사항', seoul ? ceil(base * 0.1) : null, { part: 'fam' });
-  if (/확장/.test(n)) return R(`주차장법 시행규칙 제6조①14·제11조④: 부설주차장 50대 이상이면 30% 이상(평행주차 제외) → ${lrN(ceil(base * 0.3))}대`, ceil(base * 0.3));
-  if (/경형/.test(n)) return R(`주차장법 시행령 별표1 비고12: 전체 구획의 10%까지 인정(상한) → ${lrN(Math.floor(base * 0.1 + 1e-9))}대 이하`, Math.floor(base * 0.1 + 1e-9), { max: true });
-  if (/장애/.test(n)) return R(seoul ? `서울 주차장 조례 제25조제1항: 3% 이상(설치기준 10대 미만 제외) → ${lrN(ceil(base * 0.03))}대` : '주차장법 시행령 별표1 비고10: 2~4% 범위에서 조례 — 해당 조례 확인(3%로 표시)', ceil(base * 0.03));
-  if (/급속/.test(n)) return R(`친환경차법 시행령 제18조의7①2: 급속 = 40kW 이상${seoul ? ' · 서울 환경친화적 자동차 조례 제7조의5②: 충전시설 10개 이상이면 1개 이상 급속' : ' · 급속 비율은 지자체 조례'}`, seoul && ev >= 10 ? 1 : null);
-  if (/전기차|친환경|완속|충전/.test(n)) return R(`친환경차법 시행령 제18조의6①·③: 전용구역 총주차의 5% 이상(반올림)${c.evTarget ? ` → ${lrN(ev)}대 (전기차 줄 합계로 비교)` : ' — 이 사업은 대상 아님(100세대 미만 또는 50대 미만)'}`, c.evTarget ? ev : null, { part: 'ev' });
+  if (/^일반/.test(n)) return R('구분별 의무 대수를 뺀 나머지 — 합계에서 비교', null);
+  if (/확장/.test(n) && /가족/.test(n)) return R(seoul ? '가족배려의 50%↑ (서울 주차장 조례 §25의2③)' : '법령 의무 없음 — 지자체 조례 확인', null, { part: 'famExt', min: 0.5, req: seoul });
+  if (/가족/.test(n)) return R(seoul ? `주차 30대↑ · 10%↑ (서울 주차장 조례 §25의2①) → ${lrN(ceil(base * 0.1))}대` : '법령 의무 없음 — 지자체 조례 사항', seoul ? ceil(base * 0.1) : null, { part: 'fam', req: seoul });
+  if (/확장/.test(n)) return R(`부설주차장 50대↑ · 30%↑ (주차장법 시행규칙 §6①14·§11④) → ${lrN(ceil(base * 0.3))}대`, ceil(base * 0.3), { req: true });
+  if (/경형/.test(n)) return R(`전체 구획의 10% 이내 (주차장법 시행령 별표1 비고12) → ${lrN(Math.floor(base * 0.1 + 1e-9))}대 이하`, Math.floor(base * 0.1 + 1e-9), { max: true });
+  if (/장애/.test(n)) return R(seoul ? `설치기준 10대↑ · 3%↑ (서울 주차장 조례 §25①) → ${lrN(ceil(base * 0.03))}대` : '주차장법 시행령 별표1 비고10: 2~4% 범위 조례(3%로 표시)', ceil(base * 0.03), { req: true });
+  if (/급속/.test(n)) return R(`급속 = 40kW 이상${seoul ? ' · 충전시설 10개↑ 1개↑ (서울 조례 §7의5②)' : ' · 급속 비율은 조례'}`, seoul && ev >= 10 ? 1 : null);
+  if (/전기차|친환경|완속|충전/.test(n)) return R(`전용구역 총주차의 5%↑ 반올림 (친환경차법 시행령 §18의6①③)${c.evTarget ? ` → ${lrN(ev)}대` : ''}`, c.evTotal ? Math.round(c.evTotal * 0.05) : (c.evTarget ? ev : null), { part: 'ev', req: true });
   return R('법정 기준 없음', null);
 }
 // 계획 숫자 비교: 같은 이름 규칙의 합계(가족배려·전기차)는 묶어서 본다
@@ -21497,8 +21580,33 @@ function lrSumHtml(k, rows){
   }
   return `합계 ${fm.toLocaleString('ko-KR')}${c.unit}${pp > 0 ? (Math.abs(pp - sum) < 0.5 ? ` · 주차대수와 같음` : ` · 주차대수 ${pp.toLocaleString('ko-KR')}와 다름`) : ''}${tail}`;
 }
+function pdRank(n){   // 주차 구분별 표시 순서(법정 의무 구분을 위쪽에)
+  const s = String(n || '').replace(/\s+/g, '');
+  if (/^일반/.test(s)) return 0;
+  if (/가족.*확장|확장.*가족/.test(s)) return 3;
+  if (/가족/.test(s)) return 2;
+  if (/확장/.test(s)) return 1;
+  if (/경형/.test(s)) return 4;
+  if (/장애/.test(s)) return 5;
+  if (/급속/.test(s)) return 6;
+  if (/전기차|완속|충전/.test(s)) return 7;
+  if (/친환경/.test(s)) return 8;
+  return 9;
+}
+function parkRowsWithLegal(rows){
+  // v3.0.1: 확장형(30%↑)·가족배려(10%↑)·가족배려 확장(50%↑)·경형(상한 10%)·장애인(3%↑)·친환경(5%↑) 법정 대수·판정을 항상 주차 카드에 표시한다.
+  const out = rows.slice();
+  const has = (re) => out.some(x => re.test(String(x.n || '').replace(/\s+/g, '')));
+  [['일반', /^일반/], ['확장형', /^확장형/], ['가족배려(일반)', /가족배려(?!.*확장)/], ['가족배려(확장)', /가족.*확장|확장.*가족/], ['경형', /경형/], ['장애인', /장애/], ['친환경', /친환경/]].forEach(([n, re]) => {
+    if (!has(re)) out.push({ n, f: '', v: '' });
+  });
+  return out.sort((a, b) => pdRank(a.n) - pdRank(b.n));
+}
 function lrHtml(r, i){
-  const k = r.lr, c = LR[k], v = i[r.k] == null ? '' : i[r.k], rows = lrParse(v);
+  const k = r.lr, c = LR[k], v = i[r.k] == null ? '' : i[r.k];
+  let rows = lrParse(v, k);
+  if (k === 'mech' && !rows.some(x => x.n)) rows = lrParse(mechDefaultText(i.hh, i.gfa) || '', 'mech');   // 기계·전기실 기본값
+  if (k === 'parkDetail') rows = parkRowsWithLegal(rows);
   const have = new Set(rows.map(x => x.n));
   return `<div class="lr" data-lr="${k}" data-lrk="${r.k}"${c.law ? ' data-law="1"' : ''}><textarea hidden id="i_${r.k}" data-k="${r.k}">${esc(v)}</textarea>
     <datalist id="dl_${k}">${c.names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -21576,29 +21684,32 @@ function siteRule(key, i, c){
     const ref = '서울 환경영향평가 심의기준(고시 제2026-14호)', gz = /^g[npc]$/.test(zone);
     if (seoul && i.type === 'redev' && !has(t)) {
       const ep = gz ? 50 : 45, txt = key === 'eco' ? `대지면적의 ${ep}% 이상` : '생태면적의 40% 이상', q = sitePct(txt, base);
-      return R({ auto: true, std: k, legal: q ? q.legal : null, txt, ph: `${txt} (${ref} 정비사업)`,
-        basis: `${ref} 정비사업: ${key === 'eco' ? `생태면적률 ${ep}% 이상${gz ? '(녹지지역)' : ''}` : '자연지반녹지 생태면적(계획)의 40% 이상'} — 고시문·정비계획에서 달리 정했으면 입력` });
+      // v3.0.1: 표에 보이는 문구는 짧게 — 대지 45%↑ (서울 환경영향평가 정비사업) · 생태면적 40%↑
+      const short = key === 'eco' ? `대지 ${ep}%↑ (서울 환경영향평가 정비사업${gz ? '·녹지지역' : ''})` : '생태면적 40%↑';
+      return R({ auto: true, std: k, legal: q ? q.legal : null, txt: short, ph: short, basis: `${short} — ${ref}` });
     }
-    const hint = seoul ? `건축물사업은 ${ref}: ${key === 'eco' ? '생태면적률 35% 이상' : '생태면적률의 30% 또는 부지의 10% 이상'}` : '';
+    const hint = seoul ? (key === 'eco' ? '건축물사업: 생태면적률 35%↑ (서울 환경영향평가)' : '건축물사업: 생태면적의 30% 또는 부지 10%↑') : '';
     return R({ auto: i.type === 'redev' || has(t) || has(i.ecoPlan) || has(i.natPlan), std: k, legal: p ? p.legal : null, max: p ? p.max : false, ph: hint ? `${hint}` : '',
-      basis: has(t) ? `고시문·정비계획: ${t}` : `법령·조례에 비율 조문 없음 — 고시문·정비계획 기준을 입력${hint ? ' (' + hint + ', 환경영향평가 대상일 때)' : '(예: 대지면적의 25% 이상)'}` });
+      basis: has(t) ? `고시문·정비계획: ${t}` : `법령·조례에 비율 조문 없음 — 고시문·정비계획 기준 입력${hint ? ' (' + hint + ', 환경영향평가 대상일 때)' : ' (예: 대지면적의 25% 이상)'}` });
   }
   if (key === 'land') {
     if (/^g[npc]$/.test(zone)) return R({ basis: '녹지지역은 조경 면제 (건축법 시행령 제27조①1)' });
     if (!ordOk) return R({ auto: true, unreg: true, basis: `건축법 제42조①: ${sido} 건축 조례에 따름 — 이 지역 조례 값이 아직 등록되지 않았습니다` });
     if (site != null && site < 200) return R({ basis: '대지 200㎡ 미만 — 설치 대상 아님 (건축법 제42조①)' });
     const small = site != null && site < 300, pct = small ? 5 : gfa == null ? null : gfa >= 2000 ? 15 : gfa >= 1000 ? 10 : 5;
-    const why = small ? '대지 200~300㎡' : gfa == null ? '연면적' : gfa >= 2000 ? '연면적 2천㎡ 이상' : gfa >= 1000 ? '연면적 1천~2천㎡' : '연면적 1천㎡ 미만';
-    return R({ auto: true, legal: pct && site ? r2(site * pct / 100) : null, txt: pct ? `법정 ${pct}% 이상` : '', basis: pct ? `서울 건축 조례 제24조①${small ? '③' : ''}: ${why} → 대지면적의 ${pct}% 이상` : '서울 건축 조례 제24조①: 연면적에 따라 5·10·15% — 연면적을 먼저 넣으세요' });
+    const why = small ? '대지 200~300㎡' : gfa == null ? '연면적' : gfa >= 2000 ? '연면적 2천㎡↑' : gfa >= 1000 ? '연면적 1천~2천㎡' : '연면적 1천㎡ 미만';
+    // v3.0.1: 대지 15%↑ (서울 조례 §24①, 연면적 2천㎡↑)
+    return R({ auto: true, legal: pct && site ? r2(site * pct / 100) : null, txt: pct ? `법정 ${pct}% 이상` : '', basis: pct ? `대지 ${pct}%↑ (서울 조례 §24①${small ? '③' : ''}, ${why})` : '서울 조례 §24①: 연면적에 따라 5·10·15% — 연면적을 먼저 넣으세요' });
   }
   const zoneOk = zone === '' || /^(r1|r2|r3|rq|cc|cg|cn|cd|iq)$/.test(zone), og = c.openGfa;
   if (!zoneOk) return R({ basis: '대상 지역 아님 — 일반·준주거·상업·준공업지역만 (건축법 제43조①)' });
   if (og != null && og >= 5000) {
     if (!ordOk) return R({ auto: true, unreg: true, basis: `건축법 시행령 제27조의2①②: 대지 10% 이하 범위에서 ${sido} 건축 조례에 따름 — 이 지역 조례 값이 아직 등록되지 않았습니다` });
-    return R({ auto: true, legal: site ? r2(site * 0.1) : null, txt: '법정 10% 이상', basis: `서울 건축 조례 제26조①: 판매·업무·문화 등 ${lrN(og)}㎡(5천㎡ 이상) → 대지면적의 10% 이상` });
+    return R({ auto: true, legal: site ? r2(site * 0.1) : null, txt: '법정 10% 이상', basis: `대지 10%↑ (서울 조례 §26①, 대상 용도 5천㎡↑ ${lrN(og)}㎡)` });
   }
   return R({ basis: `대상 아님 — 문화·판매·업무·숙박 등 5천㎡ 미만${og == null ? '(용도 자료 없음)' : ''}, 공동주택만은 대상 아님 (건축법 시행령 제27조의2①) · 고시문에서 정했다면 법정 칸에 직접 입력` });
 }
+
 function siteRows(i, c){
   const sw = new Set(Array.isArray(i.siteShow) ? i.siteShow : []), ov = i.lawOv || {}, num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? null : n; };
   return SITE_ROWS.map(([key, name, pk]) => {
@@ -21743,6 +21854,8 @@ function w2view(name){
 window.__w2Mount = () => { try { if (w2busy) return; if (S.cur && $('#step2') && !$('#step2').hidden) { const y = $('#vInput').scrollTop; renderInput(); $('#vInput').scrollTop = y; } } catch (e) { /* */ } };
 function renderInput(){
   const p = S.cur, i = p.input;
+  // v3.0.1(2026-12-20): 기계·전기실이 비어 있거나 숫자만 있으면 기본값(세대수·연면적 비율) 문자열로 채운다 — 2단계 「기계·전기·주차장」 카드
+  try { if (typeof mechDefaultText === 'function' && !/[가-힣]/.test(String(i.mech || ''))) { const md = mechDefaultText(); if (md) i.mech = md; } } catch (e) { /* */ }
   w2busy = true;
   try { if (window.Web4 && Web4.ensureModel) Web4.ensureModel(); } catch (e) { /* 동 자료가 없으면 빈 화면으로 */ }
   const ps = parcelsOf(i), is = infraOf(i), nRefs = refsOf(i).length;
@@ -21776,9 +21889,14 @@ function renderInput(){
     }
     const ok = secs.filter(sc => sc.rows.length);
     if (!ok.length) return `<table class="ovin"><tbody>${empty}</tbody></table>`;
-    const W2CLS = { '주차': ' w2wide', '부대복리시설': ' w2wide', '환경 · 조경': ' w2wide' };
+    const W2CLS = { '주차': ' w2wide', '부대복리시설': ' w2wide', '기계 · 전기 · 주차장': ' w2wide', '환경 · 조경': ' w2wide' };
     const W2BASIS = {};
-    return `<div class="w2cards">${ok.map(sc => { const nm = ((sc.head.match(/colspan="3">([^<]*)</) || [])[1] || '').trim(); return `<section class="w2card${W2CLS[nm] || ''}"><table class="ovin"><tbody>${sc.head}${sc.rows.join('')}</tbody></table>${W2BASIS[nm] || ''}</section>`; }).join('')}</div>`;
+    return `<div class="w2cards">${ok.map(sc => { const nm = ((sc.head.match(/colspan="3">([^<]*)</) || [])[1] || '').trim();
+      if (nm === '기계 · 전기 · 주차장') {   // v3.0.1: 전체 폭 + 왼쪽 기계·전기실 | 오른쪽 지하주차장 2열 나란히
+        const col = (k, label) => { const r = OVW_ROWS.find(x => x.k === k); return r ? `<div class="w2pair-col"><div class="w2pair-h">${esc(label)}</div>${ovCtrl(r, i)}</div>` : ''; };
+        return `<section class="w2card w2wide"><table class="ovin"><tbody>${sc.head}</tbody></table><div class="w2pair">${col('mech', '기계 · 전기실')}${col('parkArea', '지하주차장 면적')}</div></section>`;
+      }
+      return `<section class="w2card${W2CLS[nm] || ''}"><table class="ovin"><tbody>${sc.head}${sc.rows.join('')}</tbody></table>${W2BASIS[nm] || ''}</section>`; }).join('')}</div>`;
   };
   const plotPane = `<div class="w2pane w2sub" data-w2body="plot">
         <div class="w2subh">획지 · 정비기반시설</div>

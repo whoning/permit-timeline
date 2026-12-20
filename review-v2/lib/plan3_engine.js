@@ -1,6 +1,8 @@
 /*!
  * plan3_engine.js — 새 땅 기획 3안 엔진
- *   A안 법정 최대 사업성안 · B안 심의·공사비 문턱 최적화안 · C안 타입·용도 균형안
+ *   A안 법정 최대 사업성안 · B안 저층·판상형 배치안 · C안 타입·용도 균형안
+ *   (v1.2.1 — A·B·C 3안 모두 법정 상한 용적률 100% 채움. B안은 문턱 회피용 용적률 축소 없이
+ *    건폐율 +2%p → 동수↑·층수↓ 저층·판상형, 지상주차 40% → 지하 굴착·공사비↓로 차별화)
  *   각 안마다 RLawEngine.evaluate() 16규칙(법령·심의·영향평가·안전멈춤·학습 카드)을 붙이고,
  *   3안 비교표와 4단계 개요v1 핸드오프 JSON(toOverviewSchema)을 만든다. 브라우저 <script> / Node require 겸용.
  *
@@ -29,7 +31,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (RLawArg) {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var DEFAULT_BASE_DATE = '2026-12-18';
   /* 서울 외 주요 지자체 도시계획 조례 용도지역별 기본 상한(참고 표 — 원문 확인 필요).
      2026-12-20 확인: 인천(조례 §65, 2026-07-13)·부산(조례 §50, 2026-04-08)·경기 주요 시(각 시 도시계획 조례).
@@ -254,7 +256,7 @@
 
   var VARIANT_META = {
     A: { key: 'A', name: 'A안 · 법정 최대 사업성안', short: 'A안', concept: '법정 용적률 상한(한시완화 포함, 기준일 체크)을 100%까지 채우고 기준 건폐율·최소형 타입(59㎡) 중심으로 세대수를 최대로 뽑는 안. 문턱(심의·영향평가)은 그대로 감수한다.' },
-    B: { key: 'B', name: 'B안 · 심의·공사비 문턱 최적화안', short: 'B안', concept: '용적률은 법정 상한을 채우되 시 건축위 심의(21층·10만㎡)·교통영향평가 문턱을 넘는 입지에서는 문턱 직전 최대치로 맞추고, 건폐율을 +2%p 올려 동수·층수를 줄이며 지상주차 40%로 지하 굴착을 줄이는 안. 문턱에 걸리지 않는 입지에서는 상한을 그대로 채운다.' },
+    B: { key: 'B', name: 'B안 · 저층·판상형 배치안', short: 'B안', concept: '용적률은 법정 상한 100%를 A·C안과 똑같이 채우고, 건폐율을 +2%p 올려 건축면적을 키워 동수를 늘리고 층수를 낮춘 저층·판상형 배치(84㎡ 중심 타입·주거 비중↑)로 지상주차 40%를 확보해 지하 굴착·공사비를 줄이는 안.' },
     C: { key: 'C', name: 'C안 · 타입·용도 균형안', short: 'C안', concept: '용적률은 법정 상한을 100%까지 채우고, 건폐율을 −2%p 낮춰 동간거리·일조 여유를 두며 전용평형 믹스(소형·중대형 혼합)와 주상복합·지식산업센터 비주거 비율을 균형 배치하는 안.' }
   };
 
@@ -697,18 +699,6 @@
       groundShare: groundShare, parkFactor: parkFactor,
       comp: comp, typeMix: mixes
     };
-  }
-
-  function passesB(plan, site, caps) {
-    var th = checkThresholds(plan, site, caps);
-    if (th.sim) return false;
-    if (th.trafficVerdict === '대상' || th.trafficVerdict === '확인필요') return false;
-    // 사업계획승인 30세대 문턱은 세대수가 그 근처일 때만 인색하게 본다(대단지에서는 의미 없음)
-    if (plan.housingUnits != null && plan.housingUnits >= TH.HOUSING_ACT && plan.housingUnits < 60) {
-      // 30세대 미만으로 내릴 수 있으면 B가 그 문턱도 피한다
-      return false;
-    }
-    return true;
   }
 
   // ────────────────────────────────────────────────────────────── R-LAW용 rex-like 입력
@@ -1198,22 +1188,9 @@
     // ── A안: 법정 최대 사업성 — 용적률 상한 100% · 기준 건폐율 · 소형 타입 중심
     var planA = buildPlan(site, caps, arch, { farPct: caps.far, bcrPct: bcrWith(0), comp: arch.compA, typeMix: arch.types.A, groundShare: 0, parkFactor: 1.05 });
 
-    // ── B안: 문턱 최적화 — 용적률은 상한을 채우되 시 심의(21층·10만㎡)·교통영향평가 문턱을 넘으면 문턱 직전 최대치(0.01%p 격자)로,
-    //         건폐율 +2%p(동수·층수 최소화), 지상주차 40%
-    function planBAt(farPct) {
-      return buildPlan(site, caps, arch, { farPct: farPct, bcrPct: bcrWith(2), comp: arch.compB, typeMix: arch.types.B, groundShare: 0.4, parkFactor: 1.10 });
-    }
-    var farB = caps.far, bLimited = false;
-    if (!passesB(planBAt(caps.far), site, caps)) {
-      var loI = 0, hiI = Math.round(caps.far * 100);
-      for (var bi = 0; bi < 40 && loI + 1 < hiI; bi++) {
-        var midI = Math.floor((loI + hiI) / 2);
-        if (passesB(planBAt(midI / 100), site, caps)) loI = midI; else hiI = midI;
-      }
-      farB = loI / 100; bLimited = true;
-    }
-    var scaleB = caps.far ? farB / caps.far : 1;
-    var planB = planBAt(farB);
+    // ── B안: 저층·판상형 배치 — 용적률은 A·C안과 똑같이 법정 상한 100%를 채우고(문턱 회피용 축소 없음),
+    //         건폐율 +2%p(건축면적↑ → 동수↑·층수↓ 저층·판상형), 지상주차 40%(지하 굴착·공사비↓), 84㎡ 중심 타입·주거 비중↑
+    var planB = buildPlan(site, caps, arch, { farPct: caps.far, bcrPct: bcrWith(2), comp: arch.compB, typeMix: arch.types.B, groundShare: 0.4, parkFactor: 1.10 });
 
     // ── C안: 타입·용도 균형 — 용적률 상한 100% · 건폐율 −2%p · 중대형 혼합
     var planC = buildPlan(site, caps, arch, { farPct: caps.far, bcrPct: bcrWith(-2), comp: arch.compC, typeMix: arch.types.C, groundShare: 0, parkFactor: 1.08 });
@@ -1230,7 +1207,7 @@
       var dg = digestRLaw(rlaw);
       var notes = [];
       if (th.provisional) notes.push('비서울 — 서울 문턱 기준은 참고용(잠정), 지자체 조례 확인 필요.');
-      if (key === 'B') notes.push('B안 용적률 = 상한 ' + caps.far + '% 대비 ' + r3(scaleB) + (bLimited ? ' — 시 심의·교통영향평가 문턱을 넘지 않는 최대치(' + farB + '%)로 맞춤' : ' (상한 그대로 — 문턱 미저촉)') + ', 건폐율 ' + bcrWith(2) + '%, 지상주차 ' + Math.round(0.4 * 100) + '%.');
+      if (key === 'B') notes.push('B안 용적률 = 법정 상한 ' + caps.far + '% (100% 채움), 건폐율 ' + bcrWith(2) + '%(+2%p → 동수↑·층수↓ 저층·판상형), 지상주차 ' + Math.round(0.4 * 100) + '%(지하 굴착·공사비↓).');
       var alt = {
         key: key, archKey: arch.key, name: VARIANT_META[key].name, short: VARIANT_META[key].short, concept: VARIANT_META[key].concept,
         plan: plan, thresholds: th, rlaw: rlaw, rlawDigest: dg, notes: notes,
