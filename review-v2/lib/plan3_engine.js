@@ -1094,6 +1094,7 @@
     buildAmen: buildAmen,
     toOverviewSchema: toOverviewSchema,
     toRexLike: toRexLike,
+    toRexLike: toRexLike,
     DEPTH_PER_BASEMENT: DEPTH_PER_BASEMENT, EDU_FLOORS: EDU_FLOORS, EDU_GFA: EDU_GFA,
     _internal: { zoneKeyOf: zoneKeyOf, regionOf: regionOf, trafficClassOf: trafficClassOf, allocateCounts: allocateCounts, amenTier: amenTier, isRedevelopmentSite: isRedevelopmentSite, useLimitOf: useLimitOf }
   };

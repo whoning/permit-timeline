@@ -15582,10 +15582,10 @@ window.PlanApp = { BASE, amenLegal, compute, maxUnits };
   // 소화면(2026-12-14) — 입력을 한 장씩 보이고 [이전]/[다음]으로 넘긴다. 칸은 전부 DOM에 두고 숨기기만 한다.
   // ── 통합 v2 위자드 4단계 (2026-12-20) — 주소·기본조건 → 대지·면적/안 선택 → 타입·비주거·가정값 → 간편 결과
   const SC = [
-    ['주소·기본조건', '주소·기본 조건', '주소(지번)를 넣거나 예시 필지를 고르면 대지·타입·비주거·가정값까지 전부 자동으로 채워집니다.'],
-    ['대지·면적·안', '대지·면적과 안 선택', 'A·B·C 세 안 중 이번에 볼 안을 고르고 대지·면적을 확인합니다.'],
-    ['타입·비주거·가정값', '타입·비주거·가정값', '타입 구성·비주거·가정값을 확인합니다. 예시로 채웠다면 그대로 다음을 누르세요.'],
-    ['결과', '결과 요약', '핵심 요약만 먼저 보여드립니다. 상세 검산·설계개요 시트·법령 상세는 접어 두었습니다.']
+    ['주소·기본조건', '주소·기본 조건'],
+    ['대지·면적', '대지·면적'],
+    ['타입·비주거·가정값', '타입·비주거·가정값'],
+    ['결과', '결과 요약']
   ];
   if (P.sc == null) P.sc = 0;
   function paint(dir) {
@@ -15605,7 +15605,7 @@ window.PlanApp = { BASE, amenLegal, compute, maxUnits };
   }
 
   function shell() {
-    const sec = (i, body, extra) => `<section class="pl-s" data-pl="${i}"><h2>${SC[i][1]}</h2><p class="sub">${SC[i][2]}</p>${body}${extra || ''}</section>`;
+    const sec = (i, body, extra) => `<section class="pl-s" data-pl="${i}"><h2>${SC[i][1]}</h2>${body}${extra || ''}</section>`;
     root.innerHTML = `
 <style>
 #planRoot{width:100%;box-sizing:border-box;min-height:0;padding:10px max(16px,env(safe-area-inset-left,0px)) 24px;max-width:1480px;margin:0 auto;overflow:auto;height:100%}
@@ -15651,34 +15651,33 @@ window.PlanApp = { BASE, amenLegal, compute, maxUnits };
 ${SHEET_CSS}
 #planRoot .pl-adv{margin:10px 0;font-size:13px;color:var(--muted)}#planRoot .pl-adv summary{cursor:pointer}
 </style>
-<div class="pl-top"><button class="btn sm" id="plHome" type="button">← 처음으로</button><span class="t">기획단계 규모검토 · 값은 이 브라우저(최근 프로젝트)에 자동 저장됩니다</span><span class="sp"></span><button class="btn sm" id="plNew">새 기획</button><button class="btn sm" id="plDel">이 기획 삭제</button><button class="btn sm" id="plEx">가상 예시 채우기</button><button class="btn sm" id="plClr">현재 안 비우기</button></div>
+<div class="pl-top"><button class="btn sm" id="plHome" type="button">← 처음으로</button><span class="t">기획단계 규모검토 · 자동 저장</span><span class="sp"></span><button class="btn sm" id="plNew">새 기획</button><button class="btn sm" id="plDel">이 기획 삭제</button><button class="btn sm" id="plClr">이 안 비우기</button></div>
 <div class="w2tabs v2-steptabs" id="plTabs" role="tablist" aria-label="기획단계 입력 순서">${SC.map(([l], j) => `<button type="button" role="tab" data-pls="${j}" aria-selected="false"><i>${j + 1}</i>${l}</button>`).join('')}</div>
 ${sec(0, `<div id="p3CardSlot"></div>
-<h3 class="v2-subh">기본 조건 <span>용도지역 상한·지역 — 예시를 고르면 자동으로 채워집니다</span></h3>
-<div class="grid">${num('건폐율', '건폐율 상한', '%')}${num('용적률', '용적률 상한', '%')}${num('기준용적률', '기준용적률 (완화 검산용)', '%')}${num('상한세대수', '상한 세대수 (고시)', '세대')}${num('높이상한', '높이 상한 (고시)', 'm')}${num('층수상한', '지상 층수 상한 (고시)', '층')}${num('조경법정', '조경 법정 비율 (지자체 건축 조례)', '%', '서울은 비우면 15%')}
-<label class="pf"><span>사업지 지역 (주차 기준·부대복리 조례)</span><select id="plReg">${[['가', '서울특별시'], ['나', '광역시·세종·수도권 내 시'], ['다', '그 밖의 시 · 수도권 내 군'], ['라', '그 밖의 지역(군 등)']].map(([v, l]) => `<option value="${v}"${P.지역 === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-<div class="pf"><span>설치제한지역 (서울 주차장 조례 별표 3)</span><label class="zone"><input type="checkbox" id="plZone"${P.설치제한지역 ? ' checked' : ''}${P.지역 === '가' ? '' : ' disabled'}> 해당 — 비주거 주차를 별표 3 기준(최고한도)으로</label></div>
-<label class="pf"><span>고시문 넣기 (PDF·DOCX·HWPX·TXT)</span><input type="file" id="plDoc" accept=".pdf,.hwpx,.docx,.txt,.hwp"></label></div>
+<h3 class="v2-subh">기본 조건</h3>
+<div class="grid">${num('건폐율', '건폐율 상한', '%')}${num('용적률', '용적률 상한', '%')}${num('기준용적률', '기준용적률', '%')}${num('상한세대수', '상한 세대수', '세대')}${num('높이상한', '높이 상한', 'm')}${num('층수상한', '층수 상한', '층')}${num('조경법정', '조경 법정 비율', '%', '서울 15%')}
+<label class="pf"><span>사업지 지역</span><select id="plReg">${[['가', '서울특별시'], ['나', '광역시·세종·수도권 내 시'], ['다', '그 밖의 시 · 수도권 내 군'], ['라', '그 밖의 지역(군 등)']].map(([v, l]) => `<option value="${v}"${P.지역 === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<div class="pf"><span>설치제한지역</span><label class="zone"><input type="checkbox" id="plZone"${P.설치제한지역 ? ' checked' : ''}${P.지역 === '가' ? '' : ' disabled'}> 해당</label></div>
+<label class="pf"><span>고시문</span><input type="file" id="plDoc" accept=".pdf,.hwpx,.docx,.txt,.hwp"></label></div>
 <div class="note" id="plDocMsg"></div>
-<details class="pl-adv"><summary>고급 — 시·군 조례 조회 결과 불러오기</summary><label class="pf"><span>ordin_lookup.py가 만든 JSON (없으면 지역 기본값으로 계산)</span><input type="file" id="plOrd" accept=".json"></label></details>
+<details class="pl-adv"><summary>고급 — 조례 JSON 불러오기</summary><label class="pf"><span>조례 JSON (ordin_lookup.py)</span><input type="file" id="plOrd" accept=".json"></label></details>
 <div class="note" id="plOrdMsg"></div>`)}
-${sec(1, `<div id="p3AltSlot"></div>
-<h3 class="v2-subh">대지·면적 <span>선택한 안의 값입니다 — 직접 고쳐도 됩니다</span></h3>
-<div class="grid">${txt('사업명', '사업명')}${txt('대지위치', '대지위치 (주소)')}${num('대지면적', '대지면적', '㎡')}${num('건축면적', '건축면적', '㎡')}${num('지하층수', '지하 층수', '층')}${num('지상층수', '지상 층수', '층')}${num('높이', '건축물 높이', 'm')}${num('부대시설', '부대복리시설 계획 (관리사무소 포함 합계)', '㎡', '비우면 법정 × 가중치(자동)')}${num('조경계획', '조경 계획', '㎡', '비우면 법정 + 0.1%p(자동)')}${num('공개공지계획', '공개공지 계획', '㎡', '비우면 법정 + 0.1%p(자동)')}${num('부대가중', '부대복리 가중치 (법정 대비 배)', '배', '1.1')}</div>
+${sec(1, `<div class="grid">${txt('사업명', '사업명')}${txt('대지위치', '대지위치')}${num('대지면적', '대지면적', '㎡')}${num('건축면적', '건축면적', '㎡')}${num('지하층수', '지하 층수', '층')}${num('지상층수', '지상 층수', '층')}${num('높이', '건축물 높이', 'm')}${num('부대시설', '부대복리시설', '㎡', '자동')}${num('조경계획', '조경 계획', '㎡', '자동')}${num('공개공지계획', '공개공지 계획', '㎡', '자동')}${num('부대가중', '부대복리 가중치', '배', '1.1')}</div>
 <div class="v2-scnwrap"><span class="v2-scnlab">안 관리</span><div class="w2tabs" id="plScn" role="tablist" aria-label="기획안">${P.scn.map((x, k) => `<button type="button" role="tab" data-scn="${k}" aria-selected="${k === P.cur}">${esc(x.name)}</button>`).join('')}<button type="button" class="btn sm" id="plScnAdd"${P.scn.length >= 4 ? ' disabled' : ''}>+ 안 추가(복제)</button><button type="button" class="btn sm" id="plScnRen">이름 바꾸기</button><button type="button" class="btn sm" id="plScnDel"${P.scn.length < 2 ? ' disabled' : ''}>이 안 삭제</button></div></div>`)}
-${sec(2, `<h3 class="v2-subh">타입 구성 <span>타입별 세대수·전용면적</span></h3>
+${sec(2, `<h3 class="v2-subh">타입 구성</h3>
 <table id="plTypes"><thead><tr><th>구분</th><th>세대수</th><th>전용(㎡)</th><th>벽체공유 공용(㎡/세대)</th><th></th></tr></thead><tbody></tbody></table>
 <div class="bar"><button class="btn sm" id="plAddT">+ 타입 추가</button></div>
-<h3 class="v2-subh">비주거 (근생·노유자) <span>없으면 그대로 넘어가세요</span></h3>
+<h3 class="v2-subh">비주거</h3>
 <table id="plNon"><thead><tr><th>용도</th><th>층</th><th>공급면적(㎡)</th><th>기타공용(㎡)</th><th></th></tr></thead><tbody></tbody></table>
 <div class="bar"><button class="btn sm" id="plAddB">+ 비주거 추가</button></div>
-<h3 class="v2-subh">가정값 <span>예시를 고르면 자동으로 채워집니다</span></h3>
-<div class="grid">${num('코어공용', '코어공용 비율 (전용합 대비)', '%')}${num('기계전기', '기계·전기실 (지하)', '㎡')}${num('기타공용', '기타공용 (지하)', '㎡')}${num('주차배수', '계획 주차대수 배수 (세대당)', '대')}${num('대당면적', '주차 1대당 면적', '㎡')}${num('비주거주차', '비주거 계획 주차대수', '대', '비우면 법정 대수')}</div>`)}
-${sec(3, `<div id="p3ResultTop"></div>
-<div class="pl-tools"><button class="btn sm pri" type="button" id="plToPlan">계획단계로 이어가기 →</button><span class="note">핵심 요약만 먼저 보여드립니다. 상세 검산·설계개요 시트·법령 16규칙은 아래 접이식 「상세 보기」에서 펼쳐 보세요.</span></div>
+<h3 class="v2-subh">가정값</h3>
+<div class="grid">${num('코어공용', '코어공용 비율', '%')}${num('기계전기', '기계·전기실', '㎡')}${num('기타공용', '기타공용', '㎡')}${num('주차배수', '주차 배수', '대')}${num('대당면적', '주차 1대당 면적', '㎡')}${num('비주거주차', '비주거 주차', '대', '법정')}</div>`)}
+${sec(3, `<div id="p3AltSlot4"></div>
+<div id="p3ResultTop"></div>
+<div class="pl-tools"><button class="btn sm pri" type="button" id="plToPlan">계획단계로 이어가기 →</button></div>
 <div id="p3Sup"></div>
 <details class="v2-det" id="plDetSheet"><summary>상세 ① 설계 개요 A3 시트 · PNG · 인쇄</summary>
-<div class="pl-tools"><button class="btn sm pri" type="button" id="plPng">PNG로 내보내기 (A3 · 300dpi)</button><button class="btn sm" type="button" id="plPrint">인쇄 / PDF (A3 가로)</button><span class="note">밑줄 친 칸을 눌러 고치면 입력 값도 함께 바뀝니다. 비우면 자동값으로 돌아갑니다.</span></div>
+<div class="pl-tools"><button class="btn sm pri" type="button" id="plPng">PNG로 내보내기 (A3 · 300dpi)</button><button class="btn sm" type="button" id="plPrint">인쇄 / PDF (A3 가로)</button></div>
 <div class="plov" id="plOv" aria-label="설계 개요 A3 시트"></div></details>
 <details class="v2-det" id="plDetCalc"><summary>상세 ② 검산 · 부대복리 · 주차 · 최대 세대수</summary>
 <div id="plSum" aria-live="polite"></div><div class="res" id="plRes"></div></details>
@@ -15803,11 +15802,15 @@ ${sec(3, `<div id="p3ResultTop"></div>
     return `<div class="plcard" data-card="type"><table class="ovwt"><tbody><tr><td class="s1" colspan="10"><span class="ovc">■ 공동주택 타입별 면적표 (세대당 면적 · 타입별 합계)</span></td></tr><tr><td class="s3" colspan="2"><span class="ovc">구분</span></td>${th('세대수')}${th('전용면적')}${th('벽체공용')}${th('코어공용')}${th('공급면적')}${th('전용 합계')}${th('공급 합계')}${th('비율')}</tr>${body}<tr><td class="s3" colspan="2"><span class="ovc">합계 · 세대 평균</span></td>${c('s14', tot.n + '세대')}${c('s14', av(tot.ex))}${c('s14', av(tot.w))}${c('s14', av(tot.core))}${c('s14', av(tot.sup))}${c('s14', f2(tot.ex))}${c('s14', f2(tot.sup))}${c('s14', '100.00%')}</tr></tbody></table></div>`;
   }
   // 시트 한 장의 HTML — 머리(제목·판정) + 개요 두 단 + 바닥글. edit=false면 입력 칸 없이 값만(내보내기용)
-  const miss = (r) => r.검산.filter((x) => x.판정 === '미입력').length;   // 입력이 없어 판정하지 못한 항목 — '전부 적합'으로 세지 않는다
+  // 검산 '미입력'은 두 가지다 — 값이 빈칸(val)과 고시 상한·조례 비율 등 기준 미확인(std).
+  const missStdRow = (x) => x.판정 === '미입력' && /고시|조례.*비율을 넣으면|기준용적률\(고시/.test(x.비고 || '');
+  const missVal = (r) => r.검산.filter((x) => x.판정 === '미입력' && !missStdRow(x)).length;   // 실제 빈칸 수
+  const missStd = (r) => r.검산.filter(missStdRow).length;
+  const miss = (r) => missVal(r);   // 입력이 없어 판정하지 못한 항목 — '전부 적합'으로 세지 않는다
   function sheetHtml(V, r, bad, edit) {
     const d = new Date(), ds = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
     const ov = Web4.planOverview(V, edit ? Object.keys(PE) : null, typeCard(toInput()));
-    return frame(ov, { kicker: '기획단계 · 규모 검토', meta: `<span>세대수 <b>${r.세대수}</b></span><span>용적률 <b>${pc(r.용적률)}</b></span><span>건폐율 <b>${pc(r.건폐율)}</b></span>${r.규모.지상층수 || r.규모.높이 ? `<span>규모 <b>${r.규모.지하층수 ? '지하 ' + r.규모.지하층수 + '·' : ''}${r.규모.지상층수 ? '지상 ' + r.규모.지상층수 + '층' : ''}${r.규모.높이 ? ' · ' + f1(r.규모.높이) + 'm' : ''}</b></span>` : ''}<span class="plsh-chip${bad || miss(r) ? ' bad' : ''}">${bad ? `부적합 ${bad}건` : miss(r) ? `미입력 ${miss(r)}건` : '전부 적합'}</span>`, foot: '기획단계 추정값 · 설계가 진행되면 달라질 수 있습니다' }, ds);
+    return frame(ov, { kicker: '기획단계 · 규모 검토', meta: `<span>세대수 <b>${r.세대수}</b></span><span>용적률 <b>${pc(r.용적률)}</b></span><span>건폐율 <b>${pc(r.건폐율)}</b></span>${r.규모.지상층수 || r.규모.높이 ? `<span>규모 <b>${r.규모.지하층수 ? '지하 ' + r.규모.지하층수 + '·' : ''}${r.규모.지상층수 ? '지상 ' + r.규모.지상층수 + '층' : ''}${r.규모.높이 ? ' · ' + f1(r.규모.높이) + 'm' : ''}</b></span>` : ''}<span class="plsh-chip${bad || missVal(r) ? ' bad' : ''}">${bad ? `부적합 ${bad}건` : missVal(r) ? `미입력 ${missVal(r)}건` : missStd(r) ? `기준 미확인 ${missStd(r)}건` : '전부 적합'}</span>`, foot: '기획단계 추정값 · 설계가 진행되면 달라질 수 있습니다' }, ds);
   }
   // 시트 틀(머리·바닥글) — 기획단계와 계획단계(4단계 설계 개요)가 같은 틀을 쓴다
   function frame(ov, o, ds) {
@@ -15940,6 +15943,17 @@ ${sec(3, `<div id="p3ResultTop"></div>
     };
     window.planToProject({ input, types, rent });
   }
+  function blankFields() {   // 하단 바용 — 실제 빈칸 수(자동값 허용 필드는 제외)
+    const OPT = ['부대시설', '조경계획', '공개공지계획', '비주거주차'];
+    let n = 0;
+    root.querySelectorAll('[data-pl="0"] input[data-k], [data-pl="1"] input[data-k], [data-pl="2"] input[data-k], [data-pl="2"] input[data-t], [data-pl="2"] input[data-b]').forEach((el) => {
+      if (el.disabled) return;
+      const det = el.closest('details'); if (det && !det.open) return;
+      if (el.dataset.k && OPT.indexOf(el.dataset.k) >= 0) return;
+      if (!String(el.value == null ? '' : el.value).trim()) n++;
+    });
+    return n;
+  }
   function result() {
     const box = q('#plRes'), sum = q('#plSum'), inp = toInput();
     const live = q('#plLive'), cm = q('#plCmp'); if (cm) cm.innerHTML = cmpHtml(); persist();
@@ -15949,15 +15963,17 @@ ${sec(3, `<div id="p3ResultTop"></div>
     try { drawSheet(planV(inp, r), r, bad); } catch (e) { /* 양식 미표시 */ }
     const fmt = (c) => (/용적률|건폐율|세대비/.test(c.항목) ? pc(c.값) : f1(c.값));
     const fmtB = (c) => (/용적률|건폐율|세대비/.test(c.항목) ? pc(c.기준) : f1(c.기준));
-    const na = miss(r), naNames = r.검산.filter((x) => x.판정 === '미입력').map((x) => esc(x.항목)).join(' · ');
-    if (live) live.innerHTML = (bad ? `<span class="no">부적합 ${bad}건</span>` : na ? '' : '<span class="ok">전부 적합</span>') + (na ? ` <span class="no">미입력 ${na}건</span>` : '');
+    const na = missVal(r), nstd = missStd(r), naNames = r.검산.filter((x) => x.판정 === '미입력' && !missStdRow(x)).map((x) => esc(x.항목)).join(' · ');
+    const stdNames = r.검산.filter(missStdRow).map((x) => esc(x.항목)).join(' · ');
+    const blanks = Math.max(na, blankFields());
+    if (live) live.innerHTML = bad ? `<span class="no">부적합 ${bad}건</span>` : blanks ? `<span class="no">미입력 ${blanks}건</span>` : '<span class="ok">입력 완료</span>';
     const badNames = r.검산.filter((x) => x.판정 === '부적합').map((x) => esc(x.항목)).join(' · ');
-    if (sum) sum.innerHTML = `<div class="plsum"><div class="plst ${bad || na ? 'bad' : 'good'}"><b>${bad ? `부적합 ${bad}건` : na ? `미입력 ${na}건` : '전부 적합'}</b><span>${bad ? badNames + (na ? ` · 미입력 ${na}건` : '') : na ? naNames + ' — 넣으면 판정합니다' : `검산 ${r.검산.length}개 항목`}</span></div>
+    if (sum) sum.innerHTML = `<div class="plsum"><div class="plst ${bad || na ? 'bad' : 'good'}"><b>${bad ? `부적합 ${bad}건` : na ? `미입력 ${na}건` : '입력 완료'}</b><span>${bad ? badNames + (na ? ` · 미입력 ${na}건` : '') + (nstd ? ` · 기준 미확인 ${nstd}건` : '') : na ? naNames + ' — 넣으면 판정합니다' : `검산 ${r.검산.length}개 항목` + (nstd ? ` · 기준 미확인 ${nstd}건(${stdNames}) — 고시 상한 등을 넣으면 판정합니다` : '')}</span></div>
 ${r.확인필요.length ? `<p class="note"><b>서울이 아닌 지역 — 지자체 조례 확인 필요:</b> ${r.확인필요.map(esc).join(' · ')}</p>` : ''}<div class="kpi"><div><span>세대수</span><b>${r.세대수}</b></div><div><span>용적률</span><b>${pc(r.용적률)}</b></div><div><span>건폐율</span><b>${pc(r.건폐율)}</b></div>
 <div><span>지상 연면적(㎡)</span><b>${f1(r.지상연면적)}</b></div><div><span>지하 연면적(㎡)</span><b>${f1(r.지하연면적)}</b></div>
 <div><span>주차 계획/법정(대)</span><b>${pk.총주차} / ${pk.법정공동 + pk.법정근생 + pk.법정노유자}</b></div></div></div>`;
     box.innerHTML = `<h3 style="border-top:0;padding-top:0">검산 항목</h3>
-<table><thead><tr><th>검산 항목</th><th>값</th><th>기준</th><th>판정</th><th>비고</th></tr></thead><tbody>${r.검산.map((c) => `<tr><td>${esc(c.항목)}</td><td>${fmt(c)}</td><td>${fmtB(c)}</td><td><span class="${c.판정 === '적합' ? 'ok' : c.판정 === '해당없음' ? 'evid' : 'no'}">${c.판정}</span></td><td class="evid">${esc(c.비고)}</td></tr>`).join('')}</tbody></table>
+<table><thead><tr><th>검산 항목</th><th>값</th><th>기준</th><th>판정</th><th>비고</th></tr></thead><tbody>${r.검산.map((c) => `<tr><td>${esc(c.항목)}</td><td>${fmt(c)}</td><td>${fmtB(c)}</td><td><span class="${c.판정 === '적합' ? 'ok' : (c.판정 === '해당없음' || missStdRow(c)) ? 'evid' : 'no'}">${missStdRow(c) ? '기준 미확인' : c.판정}</span></td><td class="evid">${esc(c.비고)}</td></tr>`).join('')}</tbody></table>
 <h3>부대복리 법정 면적 (${P.조례 ? esc(P.조례.이름) + ' [시행 ' + esc(P.조례.시행일) + '] + 규정' : P.지역 === '가' ? '서울 주택 조례' : '전국 규정 제55조의2'}, 세대수 ${r.세대수} 기준)</h3>
 <table style="max-width:480px"><tbody><tr><th>주민공동시설 총량 (×1.25)</th><td>${f1(am.총량)}</td></tr><tr><th>관리사무소</th><td>${f1(am.관리사무소)}</td></tr><tr><th>경로당</th><td>${cf(am.경로당)}</td></tr><tr><th>어린이집</th><td>${am.문장.어린이집 ? esc(am.문장.어린이집) : cf(am.어린이집)}</td></tr><tr><th>작은도서관</th><td>${f1(am.작은도서관)}${P.조례 && P.조례.주민공동시설.작은도서관 ? ' (시·군 조례)' : P.지역 === '가' ? ' (300세대부터, 서울 조례 별표)' : ' (500세대부터, 규정 제55조의2③ · 33㎡ 이상)'}</td></tr>${P.조례 && am.어린이놀이터 !== undefined ? `<tr><th>어린이놀이터 (조례)</th><td>${am.문장.어린이놀이터 ? esc(am.문장.어린이놀이터) : f1(am.어린이놀이터)}</td></tr>` : ''}${P.조례 && am.주민운동시설 !== undefined ? `<tr><th>주민운동시설 (조례)</th><td>${esc(am.문장.주민운동시설 || f1(am.주민운동시설))}</td></tr>` : ''}<tr><th>다함께돌봄센터</th><td>${f1(am.돌봄센터)}</td></tr><tr><th>계산에 쓴 부대시설</th><td>${f1(am.적용)}</td></tr></tbody></table>
 <p class="note">경로당·어린이집·도서관·돌봄센터는 총량 안에 들어가는 필수시설이라 따로 더하지 않습니다. ${P.지역 === '가' ? '' : '서울 밖은 경로당·어린이집 세부 면적과 도·시·군 조례의 가감(총량 ±1/4)을 해당 지자체 조례로 확인해야 합니다(2026-12-14 법제처: 서울 외 광역시·세종·제주 주택 조례에는 작은도서관 세대 기준이 따로 없지만, 시·군은 자기 주택 조례로 값을 따로 두는 곳이 있습니다. 예: 성남시는 작은도서관을 500~1000세대 100㎡, 1000세대 이상 150㎡로 정했습니다. 사업지 시·군은 tools/ordin_lookup.py로 조회해 확인하세요). '} 어린이놀이터·주민운동시설은 원문 확인 전이라 넣지 않았습니다.</p>
@@ -15976,7 +15992,7 @@ ${r.확인필요.length ? `<p class="note"><b>서울이 아닌 지역 — 지자
       ['규모 (지하/지상 층)', (r) => (r.규모.지하층수 || r.규모.지상층수 ? `${r.규모.지하층수 || '-'} / ${r.규모.지상층수 || '-'}` : null)], ['높이(m)', (r) => (r.규모.높이 ? f1(r.규모.높이) : null)],
       ['주차 계획/법정(대)', (r) => `${r.주차.총주차} / ${r.주차.법정공동 + r.주차.법정근생 + r.주차.법정노유자}`], ['임대 세대', (r) => r.임대.세대]];
     const names = []; rs.forEach((x) => x.r && x.r.검산.forEach((c) => { if (!names.includes(c.항목)) names.push(c.항목); }));
-    const bad = (r) => r.검산.filter((c) => c.판정 === '부적합').length, na = (r) => r.검산.filter((c) => c.판정 === '미입력').length;
+    const bad = (r) => r.검산.filter((c) => c.판정 === '부적합').length, na = (r) => r.검산.filter((c) => c.판정 === '미입력' && !missStdRow(c)).length;
     return `<table><thead><tr><th></th>${rs.map((x) => `<th>${esc(x.name)}${x.k === P.cur ? ' (편집 중)' : ''}<br><button class="btn sm" type="button" data-scn="${x.k}">편집</button></th>`).join('')}</tr></thead><tbody>
 ${rows.map(([l, f]) => `<tr><th>${l}</th>${rs.map((x) => cell(x.r && f(x.r))).join('')}</tr>`).join('')}
 <tr><th>부적합 / 미입력</th>${rs.map((x) => cell(x.r && `<span class="${bad(x.r) ? 'no' : 'ok'}">부적합 ${bad(x.r)}</span> <span class="${na(x.r) ? 'no' : 'ok'}">미입력 ${na(x.r)}</span>`)).join('')}</tr>
@@ -16046,8 +16062,8 @@ ${names.map((n) => `<tr><th>${esc(n)}</th>${rs.map((x) => { const c = x.r && x.r
     if (t.id === 'plScnAdd') { if (P.scn.length >= 4) return; syncCur(); P.scn.push({ name: newScnName(), d: JSON.parse(JSON.stringify(P.scn[P.cur].d)) }); P.cur = P.scn.length - 1; shell(); bind(); result(); return; }
     if (t.id === 'plScnRen') { const nm = prompt('안 이름', P.scn[P.cur].name); if (nm && nm.trim()) { P.scn[P.cur].name = nm.trim().slice(0, 20); shell(); bind(); result(); } return; }
     if (t.id === 'plScnDel') { if (P.scn.length < 2 || !confirm(`"${P.scn[P.cur].name}"을 삭제할까요?`)) return; P.scn.splice(P.cur, 1); P.cur = Math.min(P.cur, P.scn.length - 1); loadD(P.scn[P.cur].d); shell(); bind(); result(); return; }
-    if (t.id === 'plNew') { resetPlan(); shell(); bind(); result(); return; }
-    if (t.id === 'plDel') { if (!confirm('이 기획(모든 안)을 삭제할까요? 되돌릴 수 없습니다.')) return; const id = P.pid; resetPlan(); if (id && window.planDelete) window.planDelete(id); shell(); bind(); result(); return; }
+    if (t.id === 'plNew') { resetPlan(); if (window.ReviewV2 && window.ReviewV2.clearSite) window.ReviewV2.clearSite(); shell(); bind(); result(); return; }
+    if (t.id === 'plDel') { if (!confirm('이 기획(모든 안)을 삭제할까요? 되돌릴 수 없습니다.')) return; const id = P.pid; resetPlan(); if (window.ReviewV2 && window.ReviewV2.clearSite) window.ReviewV2.clearSite(); if (id && window.planDelete) window.planDelete(id); shell(); bind(); result(); return; }
     if (t.id === 'plPng') { const old = t.textContent; t.disabled = true; t.textContent = '만드는 중…'; exportPng().catch((er) => alert('PNG 내보내기 실패: ' + (er && er.message || er))).finally(() => { t.disabled = false; t.textContent = old; }); return; }
     if (t.id === 'plPrint') { printSheet(); return; }
     if (t.id === 'plHome') { const h = document.getElementById('bHome'); if (h) h.click(); return; }
@@ -16055,7 +16071,7 @@ ${names.map((n) => `<tr><th>${esc(n)}</th>${rs.map((x) => { const c = x.r && x.r
     if (t.id === 'plPrev') { go(P.sc - 1); return; }
     if (t.id === 'plNext') { go(P.sc + 1); return; }
     if (t.id === 'plEx') { Object.assign(P, JSON.parse(JSON.stringify(EXAMPLE)), { rev: null, docMsg: '' }); }
-    else if (t.id === 'plClr') { Object.assign(P, { 사업명: '', 대지위치: '', 건폐율: '', 용적률: '', 기준용적률: '', 상한세대수: '', 높이상한: '', 층수상한: '', 대지면적: '', 건축면적: '', 지하층수: '', 지상층수: '', 높이: '', 기계전기: '', 기타공용: '', 비주거주차: '', 부대시설: '', 조경계획: '', 공개공지계획: '', 타입: [{ 구분: '분양', 세대수: '', 전용: '', 벽체공유: '' }], 비주거: [], rev: null, docMsg: '', 조례: null, 조례Msg: '' }); }
+    else if (t.id === 'plClr') { Object.assign(P, { 사업명: '', 대지위치: '', 건폐율: '', 용적률: '', 기준용적률: '', 상한세대수: '', 높이상한: '', 층수상한: '', 대지면적: '', 건축면적: '', 지하층수: '', 지상층수: '', 높이: '', 기계전기: '', 기타공용: '', 비주거주차: '', 부대시설: '', 조경계획: '', 공개공지계획: '', 타입: [{ 구분: '분양', 세대수: '', 전용: '', 벽체공유: '' }], 비주거: [], rev: null, docMsg: '', 조례: null, 조례Msg: '' }); if (window.ReviewV2 && window.ReviewV2.clearSite) window.ReviewV2.clearSite(); }
     else if (t.id === 'plAddT') { P.타입.push({ 구분: '분양', 세대수: '', 전용: '', 벽체공유: '' }); }
     else if (t.id === 'plAddB') { P.비주거.push({ 용도: '근생', 층: '지상', 공급면적: '', 기타공용: '' }); }
     else if (t.dataset.delT != null) { P.타입.splice(+t.dataset.delT, 1); if (!P.타입.length) P.타입.push({ 구분: '분양', 세대수: '', 전용: '', 벽체공유: '' }); }
