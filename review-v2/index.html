@@ -15580,11 +15580,17 @@ window.PlanApp = { BASE, amenLegal, compute, maxUnits };
   let last = null;   // 마지막으로 그린 시트 { html }
 
   // 소화면(2026-12-14) — 입력을 한 장씩 보이고 [이전]/[다음]으로 넘긴다. 칸은 전부 DOM에 두고 숨기기만 한다.
-  const SC = [['기준', '정비계획 고시 기준', '고시문을 넣으면 건폐율·용적률을 읽어 옵니다. 직접 적어도 됩니다.'], ['대지·면적', '대지·면적', '대지와 계획 면적을 넣습니다.'], ['타입 구성', '타입 구성', '타입별 세대수와 전용면적을 넣습니다.'], ['비주거', '비주거 (근생·노유자)', '없으면 그대로 다음으로 넘어가세요.'], ['가정값', '가정값', '기본값이 들어 있습니다. 바꿀 것만 고치세요.'], ['결과', '결과', '앞 화면의 값이 바뀌면 여기가 바로 다시 계산됩니다.'], ['안 비교', '안 비교', '안마다 입력을 따로 두고, 핵심 결과와 검산 판정을 나란히 봅니다. 안 추가는 지금 안을 복제합니다.']];
+  // ── 통합 v2 위자드 4단계 (2026-12-20) — 주소·기본조건 → 대지·면적/안 선택 → 타입·비주거·가정값 → 간편 결과
+  const SC = [
+    ['주소·기본조건', '주소·기본 조건', '주소(지번)를 넣거나 예시 필지를 고르면 대지·타입·비주거·가정값까지 전부 자동으로 채워집니다.'],
+    ['대지·면적·안', '대지·면적과 안 선택', 'A·B·C 세 안 중 이번에 볼 안을 고르고 대지·면적을 확인합니다.'],
+    ['타입·비주거·가정값', '타입·비주거·가정값', '타입 구성·비주거·가정값을 확인합니다. 예시로 채웠다면 그대로 다음을 누르세요.'],
+    ['결과', '결과 요약', '핵심 요약만 먼저 보여드립니다. 상세 검산·설계개요 시트·법령 상세는 접어 두었습니다.']
+  ];
   if (P.sc == null) P.sc = 0;
   function paint(dir) {
     const n = SC.length, k = Math.max(0, Math.min(n - 1, P.sc));
-    root.classList.toggle('wide', k >= 5); if (k === 5) setTimeout(fitSheet, 0);
+    root.classList.toggle('wide', k >= 3); if (k === 3) setTimeout(fitSheet, 0);
     root.querySelectorAll('[data-pl]').forEach((el) => { el.hidden = +el.dataset.pl !== k; });
     root.querySelectorAll('[data-pls]').forEach((b, j) => { b.setAttribute('aria-selected', String(j === k)); b.classList.toggle('done', j < k); });
     const pv = q('#plPrev'), nx = q('#plNext');
@@ -15646,23 +15652,37 @@ ${SHEET_CSS}
 #planRoot .pl-adv{margin:10px 0;font-size:13px;color:var(--muted)}#planRoot .pl-adv summary{cursor:pointer}
 </style>
 <div class="pl-top"><button class="btn sm" id="plHome" type="button">← 처음으로</button><span class="t">기획단계 규모검토 · 값은 이 브라우저(최근 프로젝트)에 자동 저장됩니다</span><span class="sp"></span><button class="btn sm" id="plNew">새 기획</button><button class="btn sm" id="plDel">이 기획 삭제</button><button class="btn sm" id="plEx">가상 예시 채우기</button><button class="btn sm" id="plClr">현재 안 비우기</button></div>
-<div class="w2tabs" id="plScn" role="tablist" aria-label="기획안">${P.scn.map((x, k) => `<button type="button" role="tab" data-scn="${k}" aria-selected="${k === P.cur}">${esc(x.name)}</button>`).join('')}<button type="button" class="btn sm" id="plScnAdd"${P.scn.length >= 4 ? ' disabled' : ''}>+ 안 추가(복제)</button><button type="button" class="btn sm" id="plScnRen">이름 바꾸기</button><button type="button" class="btn sm" id="plScnDel"${P.scn.length < 2 ? ' disabled' : ''}>이 안 삭제</button></div>
-<div class="w2tabs" id="plTabs" role="tablist" aria-label="기획단계 입력 순서">${SC.map(([l], j) => `<button type="button" role="tab" data-pls="${j}" aria-selected="false">${l}</button>`).join('')}</div>
-${sec(0, `<div class="grid">${num('건폐율', '건폐율 상한', '%')}${num('용적률', '용적률 상한', '%')}${num('기준용적률', '기준용적률 (완화 검산용)', '%')}${num('상한세대수', '상한 세대수 (고시)', '세대')}${num('높이상한', '높이 상한 (고시)', 'm')}${num('층수상한', '지상 층수 상한 (고시)', '층')}${num('조경법정', '조경 법정 비율 (지자체 건축 조례)', '%', '서울은 비우면 15%')}
+<div class="w2tabs v2-steptabs" id="plTabs" role="tablist" aria-label="기획단계 입력 순서">${SC.map(([l], j) => `<button type="button" role="tab" data-pls="${j}" aria-selected="false"><i>${j + 1}</i>${l}</button>`).join('')}</div>
+${sec(0, `<div id="p3CardSlot"></div>
+<h3 class="v2-subh">기본 조건 <span>용도지역 상한·지역 — 예시를 고르면 자동으로 채워집니다</span></h3>
+<div class="grid">${num('건폐율', '건폐율 상한', '%')}${num('용적률', '용적률 상한', '%')}${num('기준용적률', '기준용적률 (완화 검산용)', '%')}${num('상한세대수', '상한 세대수 (고시)', '세대')}${num('높이상한', '높이 상한 (고시)', 'm')}${num('층수상한', '지상 층수 상한 (고시)', '층')}${num('조경법정', '조경 법정 비율 (지자체 건축 조례)', '%', '서울은 비우면 15%')}
 <label class="pf"><span>사업지 지역 (주차 기준·부대복리 조례)</span><select id="plReg">${[['가', '서울특별시'], ['나', '광역시·세종·수도권 내 시'], ['다', '그 밖의 시 · 수도권 내 군'], ['라', '그 밖의 지역(군 등)']].map(([v, l]) => `<option value="${v}"${P.지역 === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <div class="pf"><span>설치제한지역 (서울 주차장 조례 별표 3)</span><label class="zone"><input type="checkbox" id="plZone"${P.설치제한지역 ? ' checked' : ''}${P.지역 === '가' ? '' : ' disabled'}> 해당 — 비주거 주차를 별표 3 기준(최고한도)으로</label></div>
 <label class="pf"><span>고시문 넣기 (PDF·DOCX·HWPX·TXT)</span><input type="file" id="plDoc" accept=".pdf,.hwpx,.docx,.txt,.hwp"></label></div>
 <div class="note" id="plDocMsg"></div>
 <details class="pl-adv"><summary>고급 — 시·군 조례 조회 결과 불러오기</summary><label class="pf"><span>ordin_lookup.py가 만든 JSON (없으면 지역 기본값으로 계산)</span><input type="file" id="plOrd" accept=".json"></label></details>
 <div class="note" id="plOrdMsg"></div>`)}
-${sec(1, `<div class="grid">${txt('사업명', '사업명')}${txt('대지위치', '대지위치 (주소)')}${num('대지면적', '대지면적', '㎡')}${num('건축면적', '건축면적', '㎡')}${num('지하층수', '지하 층수', '층')}${num('지상층수', '지상 층수', '층')}${num('높이', '건축물 높이', 'm')}${num('부대시설', '부대복리시설 계획 (관리사무소 포함 합계)', '㎡', '비우면 법정 × 가중치(자동)')}${num('조경계획', '조경 계획', '㎡', '비우면 법정 + 0.1%p(자동)')}${num('공개공지계획', '공개공지 계획', '㎡', '비우면 법정 + 0.1%p(자동)')}${num('부대가중', '부대복리 가중치 (법정 대비 배)', '배', '1.1')}</div>`)}
-${sec(2, `<table id="plTypes"><thead><tr><th>구분</th><th>세대수</th><th>전용(㎡)</th><th>벽체공유 공용(㎡/세대)</th><th></th></tr></thead><tbody></tbody></table>
-<div class="bar"><button class="btn sm" id="plAddT">+ 타입 추가</button></div>`)}
-${sec(3, `<table id="plNon"><thead><tr><th>용도</th><th>층</th><th>공급면적(㎡)</th><th>기타공용(㎡)</th><th></th></tr></thead><tbody></tbody></table>
-<div class="bar"><button class="btn sm" id="plAddB">+ 비주거 추가</button></div>`)}
-${sec(4, `<div class="grid">${num('코어공용', '코어공용 비율 (전용합 대비)', '%')}${num('기계전기', '기계·전기실 (지하)', '㎡')}${num('기타공용', '기타공용 (지하)', '㎡')}${num('주차배수', '계획 주차대수 배수 (세대당)', '대')}${num('대당면적', '주차 1대당 면적', '㎡')}${num('비주거주차', '비주거 계획 주차대수', '대', '비우면 법정 대수')}</div>`)}
-${sec(5, `<div id="plSum" aria-live="polite"></div><div class="pl-tools"><button class="btn sm pri" type="button" id="plPng">PNG로 내보내기 (A3 · 300dpi)</button><button class="btn sm" type="button" id="plPrint">인쇄 / PDF (A3 가로)</button><button class="btn sm pri" type="button" id="plToPlan">계획단계로 이어가기 →</button><span class="note">밑줄 친 칸을 눌러 고치면 입력 값도 함께 바뀝니다. 비우면 자동값으로 돌아갑니다.</span></div><div class="plov" id="plOv" aria-label="설계 개요 A3 시트"></div><details class="pl-more"><summary>검산 · 부대복리 · 주차 · 최대 세대수 자세히 보기</summary><div class="res" id="plRes"></div></details>`)}
-${sec(6, '<div class="res" id="plCmp"></div>')}
+${sec(1, `<div id="p3AltSlot"></div>
+<h3 class="v2-subh">대지·면적 <span>선택한 안의 값입니다 — 직접 고쳐도 됩니다</span></h3>
+<div class="grid">${txt('사업명', '사업명')}${txt('대지위치', '대지위치 (주소)')}${num('대지면적', '대지면적', '㎡')}${num('건축면적', '건축면적', '㎡')}${num('지하층수', '지하 층수', '층')}${num('지상층수', '지상 층수', '층')}${num('높이', '건축물 높이', 'm')}${num('부대시설', '부대복리시설 계획 (관리사무소 포함 합계)', '㎡', '비우면 법정 × 가중치(자동)')}${num('조경계획', '조경 계획', '㎡', '비우면 법정 + 0.1%p(자동)')}${num('공개공지계획', '공개공지 계획', '㎡', '비우면 법정 + 0.1%p(자동)')}${num('부대가중', '부대복리 가중치 (법정 대비 배)', '배', '1.1')}</div>
+<div class="v2-scnwrap"><span class="v2-scnlab">안 관리</span><div class="w2tabs" id="plScn" role="tablist" aria-label="기획안">${P.scn.map((x, k) => `<button type="button" role="tab" data-scn="${k}" aria-selected="${k === P.cur}">${esc(x.name)}</button>`).join('')}<button type="button" class="btn sm" id="plScnAdd"${P.scn.length >= 4 ? ' disabled' : ''}>+ 안 추가(복제)</button><button type="button" class="btn sm" id="plScnRen">이름 바꾸기</button><button type="button" class="btn sm" id="plScnDel"${P.scn.length < 2 ? ' disabled' : ''}>이 안 삭제</button></div></div>`)}
+${sec(2, `<h3 class="v2-subh">타입 구성 <span>타입별 세대수·전용면적</span></h3>
+<table id="plTypes"><thead><tr><th>구분</th><th>세대수</th><th>전용(㎡)</th><th>벽체공유 공용(㎡/세대)</th><th></th></tr></thead><tbody></tbody></table>
+<div class="bar"><button class="btn sm" id="plAddT">+ 타입 추가</button></div>
+<h3 class="v2-subh">비주거 (근생·노유자) <span>없으면 그대로 넘어가세요</span></h3>
+<table id="plNon"><thead><tr><th>용도</th><th>층</th><th>공급면적(㎡)</th><th>기타공용(㎡)</th><th></th></tr></thead><tbody></tbody></table>
+<div class="bar"><button class="btn sm" id="plAddB">+ 비주거 추가</button></div>
+<h3 class="v2-subh">가정값 <span>예시를 고르면 자동으로 채워집니다</span></h3>
+<div class="grid">${num('코어공용', '코어공용 비율 (전용합 대비)', '%')}${num('기계전기', '기계·전기실 (지하)', '㎡')}${num('기타공용', '기타공용 (지하)', '㎡')}${num('주차배수', '계획 주차대수 배수 (세대당)', '대')}${num('대당면적', '주차 1대당 면적', '㎡')}${num('비주거주차', '비주거 계획 주차대수', '대', '비우면 법정 대수')}</div>`)}
+${sec(3, `<div id="p3ResultTop"></div>
+<div class="pl-tools"><button class="btn sm pri" type="button" id="plToPlan">계획단계로 이어가기 →</button><span class="note">핵심 요약만 먼저 보여드립니다. 상세 검산·설계개요 시트·법령 16규칙은 아래 접이식 「상세 보기」에서 펼쳐 보세요.</span></div>
+<div id="p3Sup"></div>
+<details class="v2-det" id="plDetSheet"><summary>상세 ① 설계 개요 A3 시트 · PNG · 인쇄</summary>
+<div class="pl-tools"><button class="btn sm pri" type="button" id="plPng">PNG로 내보내기 (A3 · 300dpi)</button><button class="btn sm" type="button" id="plPrint">인쇄 / PDF (A3 가로)</button><span class="note">밑줄 친 칸을 눌러 고치면 입력 값도 함께 바뀝니다. 비우면 자동값으로 돌아갑니다.</span></div>
+<div class="plov" id="plOv" aria-label="설계 개요 A3 시트"></div></details>
+<details class="v2-det" id="plDetCalc"><summary>상세 ② 검산 · 부대복리 · 주차 · 최대 세대수</summary>
+<div id="plSum" aria-live="polite"></div><div class="res" id="plRes"></div></details>
+<details class="v2-det" id="plDetCmp"><summary>상세 ③ 3안 비교표 (A·B·C)</summary><div class="res" id="plCmp"></div></details>`)}
 <div class="pl-foot"><button class="btn big" type="button" id="plPrev" hidden>←</button><span class="grow"></span><span class="note" id="plLive"></span><button class="btn pri big" type="button" id="plNext">다음 →</button></div>`;
     q('#plTypes tbody').innerHTML = P.타입.map(rowT).join('');
     q('#plNon tbody').innerHTML = P.비주거.map(rowB).join('');
@@ -15966,9 +15986,9 @@ ${names.map((n) => `<tr><th>${esc(n)}</th>${rs.map((x) => { const c = x.r && x.r
   function newScnName() { for (let c = 65; c < 91; c += 1) { const n = '안 ' + String.fromCharCode(c); if (!P.scn.some((x) => x.name === n)) return n; } return '안 ' + (P.scn.length + 1); }
   function switchScn(k) { syncCur(); P.cur = k; loadD(P.scn[k].d); }
   function resetPlan() { clearTimeout(pt); P.pid = null; P.scn = [{ name: '안 A', d: null }]; P.cur = 0; P.sc = 0; loadD(null); }
-  window.PlanUI = { open(id, plan) { P.pid = id; P.scn = JSON.parse(JSON.stringify(plan.scn)); P.cur = Math.min(plan.cur || 0, P.scn.length - 1); P.sc = 5; loadD(P.scn[P.cur].d); shell(); bind(); result(); },
+  window.PlanUI = { open(id, plan) { P.pid = id; P.scn = JSON.parse(JSON.stringify(plan.scn)); P.cur = Math.min(plan.cur || 0, P.scn.length - 1); P.sc = 3; loadD(P.scn[P.cur].d); shell(); bind(); result(); },
     // 통합 v2 보완 훅(추가 전용) — 지번 3안 자동 채우기·표시에만 쓴다. 기존 동작·계산은 그대로다.
-    v2: { P, SC, snap, syncCur, loadD, shell, bind, result, go, switchScn, toInput,
+    v2: { P, SC, snap, syncCur, loadD, shell, bind, result, go, switchScn, toInput, fitSheet,
       fill(scenes, step, keepCur) { P.scn = JSON.parse(JSON.stringify(scenes)); P.cur = keepCur ? Math.min(P.cur || 0, P.scn.length - 1) : 0; P.rev = null; loadD(P.scn[P.cur].d); shell(); bind(); result(); if (step != null) { P.sc = step > 0 ? 0 : P.sc; go(step); } } } };
   function revHtml() {
     const m = P.rev; if (!m) return '';

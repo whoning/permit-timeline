@@ -33,7 +33,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var DEFAULT_BASE_DATE = '2026-12-18';
   var PASS = 'PASS', FAIL = 'FAIL', STOP = 'STOP', NA = 'NA';
   var TOL = { area: 0.01, pct: 0.01, count: 0.5, height: 0.01 };
@@ -658,6 +658,7 @@
       siteDefsDiffer: !!ov.siteDefsDiffer, siteDefsDifferFlag: !!ov.siteDefsDiffer,
       park: pr.park || null, amen: (pr.amen || []).slice(), types: pr.types || null,
       mix: pr.mix || null, units: num(ov.units), unitsKind: ov.unitsKind || null,
+      surroundings: ov.surroundings || (opts && opts.surroundings) || null,
       isSeoul: regionInfo.region === '서울' && !regionInfo.conflict
     };
     ctx.track = classifyTrack(ctx);
@@ -1599,10 +1600,21 @@
   }
 
   // ────────────────────────────────────────────────────────────── R-LAW-13
+  // 교육환경보호구역 설치제한시설(교육환경법 §9) — 용도별 제한 경고 (주변 현황·용도 기반 자동 가늠)
+  function educationalUseLimit(text) {
+    var t = String(text || '');
+    if (/숙박|호텔|생활형숙박|생숙/.test(t)) return { key: 'lodging', label: '숙박업·관광숙박업', art: '교육환경법 §9 27호', abs: '절대보호구역 금지', rel: '상대보호구역 지역위원회 심의(출석위원 3분의 2 이상) 대상' };
+    if (/위락|유흥|단란주점|카지노|경마|경륜|경정/.test(t)) return { key: 'amusement', label: '유흥주점·단란주점 등 위락·사행시설', art: '교육환경법 §9 26호 등', abs: '절대보호구역 금지', rel: '상대보호구역 지역위원회 심의 대상' };
+    if (/노래연습장/.test(t)) return { key: 'karaoke', label: '노래연습장업', art: '교육환경법 §9 24호', abs: '절대보호구역 금지', rel: '상대보호구역 지역위원회 심의 대상(유치원·대학 제외)' };
+    if (/오피스텔/.test(t)) return { key: 'officetel', label: '오피스텔(건축법상 업무시설 — 주거+업무)', art: '교육환경법 §9 열거 아님(생활형숙박 전환 시 §9 27호)', abs: '원칙 허용 — 다만 숙박업(생활형숙박)·위락이 들어가면 금지', rel: '교육감 협의(200m)·지역위원회 심의 여부 확인 — 숙박업 전환·부대시설에 숙박·위락 확인' };
+    return null;
+  }
+
   function evalRule13(ctx) {
     var id = 'R-LAW-13', f = [], u = ctx.use, z = ctx.zone, tr = ctx.track.key;
     var siteArea = ctx.useArea != null ? ctx.useArea : ctx.site;
     var inputs = { site: ctx.site, useArea: ctx.useArea, gfa: ctx.gfa, floors: ctx.floors, basements: ctx.basements, zone: ctx.zoneRaw, track: tr, use: u.useCategory };
+    inputs.surroundings = !!ctx.surroundings;
     // 환경영향평가 대상 규모(영 별표3)
     var envThreshold = null, envLabel = '';
     if (tr === 'urbdev') { envThreshold = 250000; envLabel = '도시개발·공공지원민간임대 25만㎡↑'; }
@@ -1628,19 +1640,66 @@
       if (siteArea >= smThreshold) f.push(mkF('소규모 환경영향평가', PASS, '소규모 환경영향평가 대상 — 사업면적 ' + fmt(siteArea, 0) + '㎡ ≥ ' + fmt(smThreshold, 0) + '㎡ (' + smLabel + ', 환경영향평가법 시행령 별표4)', { threshold: smThreshold, value: siteArea }));
       else f.push(mkF('소규모 환경영향평가', PASS, '소규모 환경영향평가 비대상 — 사업면적 ' + fmt(siteArea, 0) + '㎡ < ' + fmt(smThreshold, 0) + '㎡ (' + smLabel + ')', { threshold: smThreshold, value: siteArea }));
     }
-    // 교육환경보호구역
-    if (z.flags.hasSchoolZone) {
+    // 교육환경보호구역·교육환경평가 (주변 현황 기반 자동 가늠 — VWorld LT_C_UO101·학교 POI)
+    var surr = ctx.surroundings || null;
+    var EDU_FLOOR_TH = 21, EDU_GFA_TH = 100000, DEPTH_PER_BASEMENT = 3.5;
+    var in200 = surr ? (surr.in200 || (surr.schools || []).filter(function (s) { return (s.distance != null && s.distance <= 200) || /절대보호구역|상대보호구역/.test(s.zone || ''); })) : [];
+    var hasAbs = surr ? (!!surr.hasAbsoluteZone || in200.some(function (s) { return s.zone === '절대보호구역' || (s.distance != null && s.distance <= 50); })) : false;
+    var bigEdu = (ctx.floors != null && ctx.floors >= EDU_FLOOR_TH) || (ctx.gfa != null && ctx.gfa >= EDU_GFA_TH);
+    var isRedev = tr === 'redev' || tr === 'redev_special';
+    if (in200.length) {
+      var schoolTxt = in200.slice(0, 3).map(function (s) { return s.name + (s.distance != null ? ' ' + s.distance + 'm' : '') + (s.zone ? '(' + s.zone + ')' : ''); }).join(' · ');
+      if (bigEdu || isRedev) {
+        f.push(mkF('교육환경평가', PASS, '교육환경평가서 승인 대상 — 교육환경보호구역 200m 내 학교(' + schoolTxt + ')' + (isRedev ? ' · 정비사업' : '') + ' + ' + [ctx.floors != null && ctx.floors >= EDU_FLOOR_TH ? '지상 ' + fmt(ctx.floors, 0) + '층 ≥ 21층' : null, ctx.gfa != null && ctx.gfa >= EDU_GFA_TH ? '연면적 ' + fmt(ctx.gfa, 0) + '㎡ ≥ 10만㎡' : null, isRedev ? '정비사업(정비구역)' : null].filter(Boolean).join(' / ') + ' → 관할 교육감에게 교육환경평가서 제출·승인(건축허가·사업시행계획인가 신청 예정일 60일 전, 교육환경법 §6①5·§8①·건축법 §11① 단서·영 §8①)', { value: schoolTxt }));
+      } else {
+        f.push(mkF('교육환경평가', PASS, '교육환경평가서 승인 대상 아님 — 200m 내 학교(' + schoolTxt + ')가 있으나 대규모(21층↑ 또는 연면적 10만㎡↑) 미달(지상 ' + (ctx.floors != null ? fmt(ctx.floors, 0) + '층' : '—') + ' · 연면적 ' + (ctx.gfa != null ? fmt(ctx.gfa, 0) + '㎡' : '—') + '). 다만 교육환경보호구역 설치제한(§9)·교육감 협의(200m) 확인 필요', { value: schoolTxt }));
+      }
+      var lim = educationalUseLimit([ctx.ov.use || '', ctx.use.text || '', ctx.name || ''].join(' '));
+      if (lim) {
+        f.push(stopF('교육환경보호구역 설치제한시설', draftStop(4, '[절차·실사 확인]', '목표 용도가 교육환경보호구역 설치제한시설에 해당할 수 있습니다 — ' + lim.label + ' (' + lim.art + '): ' + (hasAbs ? lim.abs : lim.rel) + '. 보호구역 경계도면(절대 50m·상대 200m)과 지역교육환경보호위원회 심의 결과를 확인하세요(교육환경법 §9).',
+          ['교육환경보호구역 경계도면(절대/상대)', '용도의 상세 — 숙박·위락·노래연습장 등 제9조 열거 행위·시설 해당 여부', '지역교육환경보호위원회 심의(출석위원 3분의 2 이상) 결과']), '교육환경보호구역 설치제한시설(' + lim.label + ') — ' + (hasAbs ? lim.abs : lim.rel)));
+      }
+    } else if (surr) {
+      var nearest = surr.nearestSchool || (surr.schools && surr.schools[0]) || null;
+      f.push(mkF('교육환경평가', PASS, '교육환경보호구역(200m) 내 학교 없음' + (nearest ? ' — 가장 가까운 학교 ' + nearest.name + (nearest.distance != null ? ' ' + nearest.distance + 'm' : '') : '') + '. 교육환경평가·제9조 금지행위 비대상.', { value: nearest ? nearest.name : null }));
+    } else if (z.flags.hasSchoolZone) {
       f.push(stopF('교육환경', draftStop(4, '[절차·실사 확인]', '용도지역·지구 표기에 교육환경보호구역(상대·절대보호구역)이 포함됨 — 학교경계 200m(절대 50m) 내 금지행위·교육환경평가서 승인 대상 여부를 확인해야 합니다(교육환경보호법 §6·§8·§9).', ['교육환경보호구역 경계도면(상대/절대)', '교육환경평가서 승인 대상·교육감 협의', '금지행위·시설 해당 여부']), '교육환경보호구역 포함 — 교육환경평가·금지행위 확인 필요'));
+    } else {
+      f.push(mkF('교육환경평가', STOP, '주변 학교·교육환경보호구역 정보가 없어 교육환경평가·설치제한을 가늠하지 못했습니다(지번 조회 또는 교육환경보호구역 경계도면 확인).', { optional: true, stop: draftStop(2, '[입지·도면 확인]', '교육환경보호구역(200m)·학교 거리 미확인', ['교육환경보호구역 경계도면(절대 50m·상대 200m)', '반경 200m 내 학교 위치']) }));
     }
     // 교통영향평가 — 도시교통정비 촉진법 시행령 별표1·서울특별시 교통영향평가에 관한 조례 별표1 원문 대조(2024.2.6. 개정 / 2024.3.26. 개정)
     var traffic = trafficFindings(ctx);
     traffic.findings.forEach(function (ff) { f.push(ff); });
-    // 재해영향평가·지하안전
-    var extraItems = [];
-    if (siteArea != null) extraItems.push('사업면적 ' + fmt(siteArea, 0) + '㎡ — 재해영향평가 대상(자연재해대책법 시행령 별표1)·지하안전영향평가 대상(굴착 깊이 10m·지하 2층↓) 여부');
-    if (ctx.basements != null) extraItems.push('지하 ' + fmt(ctx.basements, 0) + '층');
-    f.push(mkF('재해·지하안전영향평가', STOP, '재해영향평가·지하안전영향평가 대상 여부는 사업 종류·굴착 깊이·지자체 협의가 필요해 판정하지 않았습니다: ' + extraItems.join(' · '), { optional: true, stop: draftStop(4, '[절차·실사 확인]', '재해영향평가·지하안전영향평가 대상 확인', ['자연재해대책법 시행령 별표1 대상 요건', '굴착 깊이·흙막이 도면(지하안전법 시행령 §13·§23)']) }));
-    return buildRule(ctx, id, f, { inputs: inputs, value: { envThreshold: envThreshold, smThreshold: smThreshold, siteArea: siteArea, traffic: traffic.value } });
+    // 지하안전영향평가 — 지하층수 × 3.5m 추정 굴착깊이 (10m↑ 소규모 / 20m↑ 지하안전평가)
+    var depthM = ctx.basements != null ? Math.round(ctx.basements * DEPTH_PER_BASEMENT * 10) / 10 : null;
+    if (depthM != null) {
+      if (depthM >= 20) f.push(mkF('지하안전영향평가', PASS, '지하안전평가 대상(추정) — 지하 ' + fmt(ctx.basements, 0) + '층 × ' + DEPTH_PER_BASEMENT + 'm ≈ ' + depthM + 'm ≥ 20m (지하안전법 §14·영 §13①1). 지하안전평가 실시·협의', { value: depthM }));
+      else if (depthM >= 10) f.push(mkF('지하안전영향평가', PASS, '소규모 지하안전평가 대상(추정) — 지하 ' + fmt(ctx.basements, 0) + '층 × ' + DEPTH_PER_BASEMENT + 'm ≈ ' + depthM + 'm (10m 이상 20m 미만, 지하안전법 §23·영 §23·별표1 사업). 사업 종류 확인 후 협의', { value: depthM }));
+      else f.push(mkF('지하안전영향평가', PASS, '굴착 깊이 추정 ' + depthM + 'm < 10m — 지하안전평가·소규모 대상 아님(집수정·엘리베이터 피트·정화조 제외 최대 굴착깊이 기준)', { value: depthM }));
+    } else {
+      f.push(mkF('지하안전영향평가', STOP, '지하층수 미확인 — 굴착 깊이를 가늠할 수 없습니다(지하안전법 §14·§23).', { optional: true, stop: draftStop(4, '[절차·실사 확인]', '지하안전영향평가 대상 확인', ['굴착 깊이·흙막이 도면(지하안전법 시행령 §13·§23)']) }));
+    }
+    // 재해영향평가 — 자동 판정 보류 + 주변 하천·사업면적 참고
+    var disItems = [];
+    if (siteArea != null) disItems.push('사업면적 ' + fmt(siteArea, 0) + '㎡');
+    if (surr && surr.watercourses && surr.watercourses.length) disItems.push('주변 하천 ' + surr.watercourses.map(function (w) { return w.name + (w.distance != null ? ' ' + w.distance + 'm' : ''); }).join(' · '));
+    f.push(mkF('재해영향평가', STOP, '재해영향평가 대상 여부는 사업 종류·입지(경사지·하천 인접 등)·지자체 협의가 필요해 판정하지 않았습니다' + (disItems.length ? ' — ' + disItems.join(' · ') : '') + '.', { optional: true, stop: draftStop(4, '[절차·실사 확인]', '재해영향평가 대상 확인', ['자연재해대책법 시행령 별표1 대상 요건', '사업지 경사·하천 인접 현황']) }));
+    // 기타 설치제한·인허가 특이구역 — 토지이음 지정현황·VWorld GIS (문화재·비행안전·개발제한·정비구역·수변·경관·군사 등)
+    if (surr && surr.overlays) {
+      surr.overlays.forEach(function (o) {
+        if (!o || !o.required) return;
+        var msg = o.kind + ' — ' + o.name + (o.detail ? ' (' + o.detail + ')' : '') + ': ' + (o.action || '행위제한 확인') + '.';
+        f.push(stopF(o.kind, draftStop(2, '[입지·도면 확인]', msg, [o.name, '토지이음 지정현황·고시 원문 확인', o.action || '행위제한 확인']), msg));
+      });
+    }
+    if (surr && surr.landUseRestrictions && surr.landUseRestrictions.length) {
+      var blocked = surr.landUseRestrictions.filter(function (x) { return /불가|제한/.test(x.allowed || ''); });
+      if (blocked.length) {
+        var bTxt = blocked.slice(0, 4).map(function (x) { return x.zone + ' ' + x.act + ' ' + x.allowed; }).join(' / ');
+        f.push(stopF('토지이음 행위제한', draftStop(4, '[절차·실사 확인]', '토지이음 토지이용규제 행위제한에서 불가·제한 항목이 있습니다 — ' + bTxt + '. 원문(arLandUseInfo)으로 확인하세요.', ['토지이음 토지이용규제 행위제한 원문', '지역지구 코드·시군구 조례']), '토지이음 행위제한 불가·제한 ' + blocked.length + '건 — 확인 필요'));
+      }
+    }
+    return buildRule(ctx, id, f, { inputs: inputs, value: { envThreshold: envThreshold, smThreshold: smThreshold, siteArea: siteArea, traffic: traffic.value, edu: { in200: in200.length, hasAbs: hasAbs, big: bigEdu, redev: isRedev }, depthM: depthM, surroundings: !!surr } });
   }
 
   // ────────────────────────────────────────────────────────────── R-LAW-14
