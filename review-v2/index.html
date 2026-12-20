@@ -15675,14 +15675,28 @@ ${sec(2, `<h3 class="v2-subh">타입 구성</h3>
 <h3 class="v2-subh">가정값</h3>
 <div class="grid">${num('코어공용', '코어공용 비율', '%')}${num('기계전기', '기계·전기실', '㎡')}${num('기타공용', '기타공용', '㎡')}${num('주차배수', '주차 배수', '대')}${num('대당면적', '주차 1대당 면적', '㎡')}${num('비주거주차', '비주거 주차', '대', '법정')}</div>`)}
 ${sec(3, `<div id="p3ResultTop"></div>
-<div class="pl-tools"><button class="btn sm pri" type="button" id="plToPlan">계획단계로 이어가기 →</button></div>
-<div id="p3Sup"></div>
-<details class="v2-det" id="plDetSheet"><summary>상세 ① 설계 개요 A3 시트 · PNG · 인쇄</summary>
-<div class="pl-tools"><button class="btn sm pri" type="button" id="plPng">PNG로 내보내기 (A3 · 300dpi)</button><button class="btn sm" type="button" id="plPrint">인쇄 / PDF (A3 가로)</button></div>
-<div class="plov" id="plOv" aria-label="설계 개요 A3 시트"></div></details>
-<details class="v2-det" id="plDetCalc"><summary>상세 ② 검산 · 부대복리 · 주차 · 최대 세대수</summary>
-<div id="plSum" aria-live="polite"></div><div class="res" id="plRes"></div></details>
-<details class="v2-det" id="plDetCmp"><summary>상세 ③ 3안 비교표 (A·B·C)</summary><div class="res" id="plCmp"></div></details>`, '', `<div class="pl-sh"><h2>${SC[3][1]}</h2><div class="v2-alttabs" id="p3AltTabs" role="tablist" aria-label="기획안 전환"></div><span class="pl-sh-grow"></span><div class="v2-altaction" id="p3ApplySlot"></div></div>`)}
+<div class="v2-dtabs" id="p3DetailTabs">
+<div class="v2-dtabs-bar">
+<div class="v2-dtabgrp" role="tablist" aria-label="결과 상세 보기">
+<button type="button" role="tab" class="v2-dtab" id="p3DtabCmp" data-dtab="cmp" aria-selected="true" aria-controls="plPaneCmp">3안 비교</button>
+<button type="button" role="tab" class="v2-dtab" id="p3DtabCalc" data-dtab="calc" aria-selected="false" aria-controls="plPaneCalc" tabindex="-1">상세 검산</button>
+<button type="button" role="tab" class="v2-dtab" id="p3DtabLaw" data-dtab="law" aria-selected="false" aria-controls="plPaneLaw" tabindex="-1">관련 법규</button>
+</div>
+<span class="v2-dtabs-grow"></span>
+<button class="btn sm" type="button" id="plToPlan">계획단계로 이어가기 →</button>
+</div>
+<div class="v2-dpane" id="plPaneCmp" role="tabpanel" data-dtab="cmp" aria-labelledby="p3DtabCmp"><div class="res" id="plCmp"></div></div>
+<div class="v2-dpane" id="plPaneCalc" role="tabpanel" data-dtab="calc" aria-labelledby="p3DtabCalc" hidden><div id="plSum" aria-live="polite"></div><div class="res" id="plRes"></div></div>
+<div class="v2-dpane" id="plPaneLaw" role="tabpanel" data-dtab="law" aria-labelledby="p3DtabLaw" hidden><div id="p3Sup"></div></div>
+</div>`, '', `<div class="pl-sh"><h2>${SC[3][1]}</h2><div class="v2-alttabs" id="p3AltTabs" role="tablist" aria-label="기획안 전환"></div><span class="pl-sh-grow"></span><div class="v2-altaction" id="p3ApplySlot"></div></div>`)}
+<div class="v2-sheetmodal" id="plSheetModal" hidden role="dialog" aria-modal="true" aria-labelledby="plSheetModalTitle">
+<div class="v2-sheetmodal-back" data-sheetclose></div>
+<div class="v2-sheetmodal-box">
+<div class="v2-sheetmodal-h"><div><h3 id="plSheetModalTitle">설계 개요 미리보기</h3><p id="plSheetSub">A3 가로 · 인쇄 또는 PNG 저장(300dpi)</p></div>
+<div class="v2-sheetmodal-act"><button class="btn sm" type="button" id="plPng">PNG 저장</button><button class="btn sm" type="button" id="plPrint">인쇄</button><button class="btn sm v2-sheetmodal-x" type="button" data-sheetclose aria-label="닫기">✕</button></div></div>
+<div class="v2-sheetmodal-body"><div class="plov" id="plOv" data-fit="both" aria-label="설계 개요 A3 시트"></div></div>
+</div>
+</div>
 <div class="pl-foot"><button class="btn big" type="button" id="plPrev" hidden>←</button><span class="grow"></span><span class="note" id="plLive"></span><button class="btn pri big" type="button" id="plNext">다음 →</button></div>`;
     q('#plTypes tbody').innerHTML = P.타입.map(rowT).join('');
     q('#plNon tbody').innerHTML = P.비주거.map(rowB).join('');
@@ -15731,7 +15745,12 @@ ${sec(3, `<div id="p3ResultTop"></div>
       if (td.classList.contains('nw')) { nwMin = Math.min(nwMin, tk); td.style.removeProperty('--tk'); }
     });
     if (nwMin < 1) sh.querySelectorAll('td.nw').forEach((td) => td.style.setProperty('--tk', nwMin.toFixed(3)));
-    const z = Math.min(1, ov.clientWidth / SW);
+    let z = Math.min(1, ov.clientWidth / SW);
+    if (ov.dataset && ov.dataset.fit === 'both') {
+      const ph = ov.parentElement ? ov.parentElement.clientHeight : 0;
+      if (ph > 120) z = Math.min(z, Math.max(0.3, (ph - 4) / SH));
+      ov.style.width = Math.ceil(SW * z + 4) + 'px'; ov.style.maxWidth = '100%'; ov.style.margin = '0 auto';
+    }
     fit.style.transform = `scale(${z})`; ov.style.height = Math.ceil(SH * z + 4) + 'px';
   }
   window.addEventListener('resize', () => { try { fitSheet(); } catch (e) { /* */ } });
@@ -15987,6 +16006,9 @@ ${r.확인필요.length ? `<p class="note"><b>서울이 아닌 지역 — 지자
   }
   function cmpHtml() {
     syncCur();
+    if (window.ReviewV2 && typeof window.ReviewV2.cmpHtml === 'function') {
+      try { const h2 = window.ReviewV2.cmpHtml(); if (h2 != null) return h2; } catch (e) { /* 이전 표로 대체 */ }
+    }
     const rs = P.scn.map((x, k) => { const inp = toInput(x.d); return { k, name: x.name, r: inp.대지면적 > 0 && inp.타입.length ? PA.compute(inp) : null }; });
     const cell = (v) => `<td>${v == null ? '<span class="evid">입력 없음</span>' : v}</td>`;
     const rows = [['세대수', (r) => r.세대수], ['용적률', (r) => pc(r.용적률)], ['건폐율', (r) => pc(r.건폐율)], ['지상 연면적(㎡)', (r) => f1(r.지상연면적)], ['지하 연면적(㎡)', (r) => f1(r.지하연면적)], ['연면적(㎡)', (r) => f1(r.연면적)],

@@ -1,5 +1,5 @@
 /*!
- * review_v2.js — 설계검토기 통합 UI v2.4 (2026-12-20)
+ * review_v2.js — 설계검토기 통합 UI v2.5 (2026-12-20)
  *
  *  · 단일 통합 4단계 위자드: ① 주소·기본조건 → ② 대지·면적 → ③ 타입·비주거·가정값 → ④ 결과
  *  · 예시 필지·지번을 한 번 넣으면 뒤 단계까지 모든 입력이 빈칸 없이 자동으로 채워진다.
@@ -7,7 +7,8 @@
  *    선택한 안 하나만 SVG 도식 대시보드(대지·건폐율 / 용적률 게이지 / 층수·높이 단면 / 주차 배분)로 보여 준다.
  *  · 토지·규모 수치로 바로 확인된 결과만 배지로, 도면이 있어야 확인할 항목은 「도면 설계 시 고려사항」으로 분리한다.
  *    (안전 멈춤·STOP·PASS·확인 필요·자동 판정 보류 같은 내부 용어는 화면에서 쓰지 않는다.)
- *  · 상세 법령 기록·학습 카드·검산표·설계개요 시트는 접이식 「상세」로 숨긴다.
+ *  · 하단은 3개 세그먼트 탭 「3안 비교 · 상세 검산 · 관련 법규」로 정리한다(접이식 상세 4줄 제거).
+ *    설계 개요 A3 시트는 「설계 개요 미리보기 · 인쇄」 버튼으로 여는 모달에서 인쇄·PNG 저장을 한다.
  *  · 주소 조회만으로 주변 학교(200m)·문화재·비행안전·개발제한·정비구역·수변 등 주변 현황을 읽어
  *    교육환경평가·지하안전영향평가·교통/환경/재해영향평가·설치제한구역을 자동 가늠해 표시한다(Plan3Engine.assessImpacts).
  *
@@ -60,7 +61,7 @@
   }
 
   /* ── 상태 ─────────────────────────────────────────────────────────── */
-  var V2 = { version: '2.4.0', baseDate: readBaseDate() };
+  var V2 = { version: '2.5.0', baseDate: readBaseDate() };
 
   var P3 = {
     targetUse: 'apt',
@@ -76,6 +77,7 @@
     cardDirty: true,   // 1단계 주소 카드 다시 그리기 플래그
     altDirty: true,    // 2단계 안 선택 카드 다시 그리기 플래그
     resDirty: true,    // 4단계 간편 결과 다시 그리기 플래그
+    detailTab: 'cmp',  // 하단 상세 탭 — 'cmp'(3안 비교) | 'calc'(상세 검산) | 'law'(관련 법규)
     manualOpen: false, // 직접 입력 접기 상태
     autoFilled: false, // 3안 자동 생성값이 그대로인지
     lastScnStr: ''     // 자동 생성 직후 장면 직렬화(비교용)
@@ -361,7 +363,7 @@
           (s.version ? ' <i>' + esc(s.version) + '</i>' : '') + (s.effective ? ' <span>시행 ' + esc(s.effective) + '</span>' : '') + '</li>';
       }).join('') + '</ul>';
     }
-    if (b.tags && b.tags.length) out += '<div class="v2-tags">' + b.tags.map(function (t) { return '<span>' + esc(friendly ? cleanUi(t) : t) + '</span>'; }).join('') + '</div>';
+    if (b.tags && b.tags.length && !friendly) out += '<div class="v2-tags">' + b.tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
     if (b.quote) out += '<p class="v2-quote">' + esc(friendly ? cleanUi(b.quote) : b.quote) + '</p>';
     return out;
   }
@@ -412,7 +414,7 @@
       '<div class="v2-rbody">' + '<p class="v2-rfull">' + esc(cleanUi(r.message || '')) + '</p>' + findingsHtml(r, friendly) +
       '<div class="v2-sub"><h5>근거</h5>' + basisHtml(r.basis, friendly) + '</div>' +
       (r.stops && r.stops.length ? '<div class="v2-sub"><h5>설계 단계 반영</h5><ul class="v2-stoplist">' + r.stops.map(function (st) { return stopItemHtml(st, friendly); }).join('') + '</ul></div>' : '') +
-      (r.card ? '<div class="v2-sub"><h5>학습 카드</h5>' + cardMiniHtml(r.card, friendly) + '</div>' : '') + '</div></details>';
+      (r.card ? (friendly ? (r.card.checkPoints && r.card.checkPoints.length ? '<div class="v2-sub"><h5>실무 확인 포인트</h5>' + lawCheckPointsHtml(r.card) + '</div>' : '') : '<div class="v2-sub"><h5>학습 카드</h5>' + cardMiniHtml(r.card, false) + '</div>') : '') + '</div></details>';
   }
   function rlawSummaryHtml(l) {
     var s = l.summary || {};
@@ -899,6 +901,127 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 @keyframes v2bar{from{transform:scaleX(0)}}
 #planRoot .v2-pk-fill{transform-box:fill-box;transform-origin:left center;animation:v2bar .7s var(--ap-ease,cubic-bezier(.22,1,.36,1)) both}
 @media(prefers-reduced-motion:reduce){#planRoot .v2-swap,#planRoot .v2-far-arc,#planRoot .v2-pk-fill{animation:none!important}}
+/* ── v2.5 하단 상세 탭 · 설계 개요 미리보기 모달 (2026-12-20) ── */
+#planRoot .v2-altaction{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#planRoot .v2-prevbtn{border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;border:1px solid var(--ap-line,rgba(20,20,19,.14));background:#fff;color:var(--sw-ink,#141413);white-space:nowrap;min-height:38px}
+#planRoot .v2-prevbtn:hover{border-color:var(--sw-ink,#141413);background:#F7F6F2}
+#planRoot .v2-dtabs{margin:24px 0 0;padding:16px 0 0;border-top:1px solid var(--sw-ink,#141413)}
+#planRoot .v2-dtabs-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+#planRoot .v2-dtabgrp{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:999px;background:#F1EFE7}
+#planRoot .v2-dtab{appearance:none;border:0;background:transparent;border-radius:999px;padding:6px 17px;font-size:13px;font-weight:600;color:var(--sw-mut,#4A4842);cursor:pointer;line-height:1.3;transition:background .22s var(--ap-ease,cubic-bezier(.22,1,.36,1)),color .22s}
+#planRoot .v2-dtab:hover{color:var(--sw-ink,#141413)}
+#planRoot .v2-dtab[aria-selected="true"]{background:var(--sw-ink,#141413);color:#fff}
+#planRoot .v2-dtab:focus-visible{outline:2px solid var(--sw-acc,#E04E26);outline-offset:1px}
+#planRoot .v2-dtabs-grow{flex:1 1 auto}
+#planRoot .v2-dtabs-bar #plToPlan{border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:600;border:1px solid var(--ap-line,rgba(20,20,19,.14));background:#fff;color:var(--sw-ink,#141413);min-height:36px;white-space:nowrap}
+#planRoot .v2-dtabs-bar #plToPlan:hover{border-color:var(--sw-ink,#141413);background:#F7F6F2}
+#planRoot .v2-dpane{outline:none}
+#planRoot .v2-dpane[hidden]{display:none}
+#planRoot .v2-dpane.v2-dswap{animation:v2swap .32s var(--ap-ease,cubic-bezier(.22,1,.36,1)) both}
+@media(prefers-reduced-motion:reduce){#planRoot .v2-dpane.v2-dswap{animation:none!important}}
+/* 3안 비교 */
+#planRoot .v2-cmpwrap{border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:16px;overflow:hidden;background:#fff}
+#planRoot table.v2-cmptbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+#planRoot table.v2-cmptbl col.v2-cmpc0{width:118px}
+#planRoot table.v2-cmptbl th,#planRoot table.v2-cmptbl td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--sw-hair2,rgba(20,20,19,.08));vertical-align:top;box-sizing:border-box}
+#planRoot table.v2-cmptbl tbody tr:last-child th,#planRoot table.v2-cmptbl tbody tr:last-child td{border-bottom:0}
+#planRoot table.v2-cmptbl thead th{padding-top:13px;padding-bottom:12px;border-bottom:1px solid var(--ap-line,rgba(20,20,19,.14));background:#FAF9F5;vertical-align:bottom}
+#planRoot table.v2-cmptbl thead th.v2-cmpc0{font-family:var(--f-mono,monospace);font-size:10.5px;letter-spacing:.08em;color:var(--sw-mut,#4A4842);font-weight:500;vertical-align:bottom}
+#planRoot table.v2-cmptbl thead th.v2-cmpalt.on{background:#fff;box-shadow:inset 0 3px 0 var(--sw-acc,#E04E26)}
+#planRoot .v2-cmphd{display:flex;align-items:center;gap:6px}
+#planRoot .v2-cmpk{font-family:var(--f-mono,monospace);font-size:13px;font-weight:700;color:var(--sw-mut,#4A4842);letter-spacing:.02em}
+#planRoot .v2-cmpalt.on .v2-cmpk{color:var(--sw-ink,#141413)}
+#planRoot .v2-cmpsel{font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--sw-ink,#141413);color:#fff;line-height:1.5}
+#planRoot .v2-cmpnm{display:block;margin-top:3px;font-size:11.5px;font-weight:500;color:var(--sw-mut,#4A4842);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#planRoot table.v2-cmptbl tbody th{font-weight:600;color:var(--sw-ink,#141413);white-space:nowrap;background:#FAF9F5;font-size:12.5px}
+#planRoot table.v2-cmptbl tbody th .v2-cmpdot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--sw-acc,#E04E26);margin-left:6px;vertical-align:middle}
+#planRoot table.v2-cmptbl tbody tr.same th{color:var(--sw-mut,#4A4842);font-weight:500}
+#planRoot .v2-cmpv{font-family:var(--f-mono,monospace);font-size:16px;font-weight:700;letter-spacing:-.02em;line-height:1.25;color:var(--sw-mut,#4A4842);white-space:nowrap}
+#planRoot table.v2-cmptbl tr.diff .v2-cmpv{color:var(--sw-ink,#141413)}
+#planRoot table.v2-cmptbl td.on .v2-cmpv{color:var(--sw-ink,#141413)}
+#planRoot .v2-cmps{display:block;margin-top:3px;font-size:11.5px;color:var(--sw-mut,#4A4842);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#planRoot .v2-cmps.bad{color:var(--warn,#B8421B);font-weight:600}
+#planRoot .v2-cmpnone{font-family:var(--f-mono,monospace);font-size:14px;color:var(--sw-mut,#4A4842)}
+@media(max-width:860px){#planRoot table.v2-cmptbl col.v2-cmpc0{width:84px}#planRoot table.v2-cmptbl th,#planRoot table.v2-cmptbl td{padding:10px 10px}#planRoot .v2-cmpv{font-size:14px}}
+/* 상세 검산 — 검산 · 부대복리 · 주차 · 최대 세대수 */
+#planRoot #plPaneCalc{padding:2px 0 0}
+#planRoot #plPaneCalc .plsum{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px;align-items:stretch}
+#planRoot #plPaneCalc .plst{flex:1 1 280px;border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:14px;background:#fff;padding:12px 16px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#planRoot #plPaneCalc .plst.good{border-color:var(--ap-line,rgba(20,20,19,.12));background:#fff}
+#planRoot #plPaneCalc .plst.bad{border-color:var(--warn,#B8421B);background:#FFF8F4}
+#planRoot #plPaneCalc .plst b{font-size:17px;font-weight:700;letter-spacing:-.02em}
+#planRoot #plPaneCalc .plst.good b{color:var(--sw-ink,#141413)}
+#planRoot #plPaneCalc .plst.bad b{color:var(--warn,#B8421B)}
+#planRoot #plPaneCalc .plst span{font-size:12px;color:var(--sw-mut,#4A4842);line-height:1.45}
+#planRoot #plPaneCalc .plsum .kpi{flex:1 1 100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;margin:0;border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:14px;overflow:hidden;background:var(--ap-line,rgba(20,20,19,.12))}
+@media(max-width:980px){#planRoot #plPaneCalc .plsum .kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#planRoot #plPaneCalc .kpi div{background:#fff;border:0;border-radius:0;padding:10px 14px;min-width:0;flex:none;margin:0}
+#planRoot #plPaneCalc .kpi span{display:block;font-family:var(--f-mono,monospace);font-size:10.5px;letter-spacing:.04em;color:var(--sw-mut,#4A4842);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#planRoot #plPaneCalc .kpi b{display:block;margin-top:2px;font-family:var(--f-mono,monospace);font-size:16px;font-weight:700;letter-spacing:-.02em;color:var(--sw-ink,#141413);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#planRoot #plPaneCalc .res{overflow-x:auto}
+#planRoot #plPaneCalc .res h3{margin:24px 0 8px;padding-top:16px;border-top:1px solid var(--ap-line,rgba(20,20,19,.12));font-size:14px;font-weight:700;letter-spacing:-.02em;color:var(--sw-ink,#141413)}
+#planRoot #plPaneCalc .res h3:first-child{margin-top:0;padding-top:0;border-top:0}
+#planRoot #plPaneCalc .res table{width:100%;border-collapse:collapse;margin:4px 0 8px;font-size:12.5px;max-width:none}
+#planRoot #plPaneCalc .res th,#planRoot #plPaneCalc .res td{border:0;border-bottom:1px solid var(--sw-hair2,rgba(20,20,19,.09));padding:8px 10px;text-align:left;vertical-align:top}
+#planRoot #plPaneCalc .res thead th{font-family:var(--f-mono,monospace);font-size:10.5px;letter-spacing:.05em;color:var(--sw-mut,#4A4842);border-bottom:1px solid var(--ap-line,rgba(20,20,19,.16));font-weight:500;white-space:nowrap;background:transparent}
+#planRoot #plPaneCalc .res tbody th{font-weight:600;color:var(--sw-ink,#141413);background:#FAF9F5;white-space:nowrap}
+#planRoot #plPaneCalc .res tbody tr:last-child th,#planRoot #plPaneCalc .res tbody tr:last-child td{border-bottom:0}
+#planRoot #plPaneCalc .res td:nth-child(2),#planRoot #plPaneCalc .res td:nth-child(3),#planRoot #plPaneCalc .res td:nth-child(4){white-space:nowrap}
+#planRoot #plPaneCalc .note{font-size:11.5px;line-height:1.6;color:var(--sw-mut,#4A4842);margin:6px 0 10px}
+/* 결과 화면의 버튼 줄 — 다른 화면의 간립 바(.bar, position:absolute·height:18px) 규칙을 되돌린다 */
+#planRoot .bar{position:static;top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;height:auto;min-height:0;padding:0;overflow:visible;background:transparent;border-radius:0;box-shadow:none;cursor:default;touch-action:auto;white-space:normal;clip-path:none;-webkit-clip-path:none;transition:none;color:inherit;font-family:inherit;font-size:inherit}
+#planRoot #plPaneCalc .bar .btn{border-radius:999px;padding:7px 16px;font-size:12.5px;font-weight:600}
+/* 관련 법규 */
+#planRoot .v2-lawsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px}
+#planRoot .v2-lawsum .v2-b{font-size:11.5px;padding:2px 9px;border-radius:999px}
+#planRoot .v2-lawmeta{margin-left:auto;font-family:var(--f-mono,monospace);font-size:11px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-lawsec{margin:0 0 20px}
+#planRoot .v2-lawsec:last-child{margin-bottom:0}
+#planRoot .v2-lawlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--ap-line,rgba(20,20,19,.12))}
+#planRoot .v2-lawlist>li{padding:10px 0;border-bottom:1px solid var(--sw-hair2,rgba(20,20,19,.08))}
+#planRoot .v2-lawlist .v2-law-h{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#planRoot .v2-lawlist .v2-law-h b{font-size:13px}
+#planRoot .v2-lawlist p{margin:4px 0 0;font-size:12.5px;line-height:1.55;color:var(--sw-ink,#141413)}
+#planRoot .v2-lawlist .v2-law-b{font-size:11.5px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-lawlist .v2-stop-h{margin:0 0 2px}
+#planRoot .v2-lawlist .v2-stop-r{font-size:12.5px;margin-top:2px;color:var(--sw-ink,#141413)}
+#planRoot .v2-lawlist .v2-stop-r b{margin-right:4px}
+#planRoot .v2-lawlist .v2-stop-c{font-size:11.5px;color:var(--sw-mut,#4A4842);margin-top:3px;line-height:1.5}
+#planRoot .v2-lawbody .p3s-block{margin:0 0 18px}
+#planRoot .v2-lawbody .v2-stoplist{gap:8px;margin-top:0}
+#planRoot .v2-lawbody .v2-stop{border-left:3px solid var(--sw-acc,#E04E26);padding:2px 0 2px 10px}
+#planRoot .v2-lawbody .v2-stop-r{font-size:12.5px}
+#planRoot .v2-lawbody .v2-stop-c{font-size:11.5px}
+#planRoot .v2-lawbody .v2-rules{border-top:1px solid var(--ap-line,rgba(20,20,19,.12))}
+#planRoot .v2-lawbody details.v2-rule>summary{padding:9px 2px;font-size:12.5px}
+#planRoot .v2-lawbody details.v2-rule>summary b{white-space:normal}
+#planRoot .v2-lawbody .v2-rbody{padding:2px 2px 14px 18px;font-size:12.5px}
+#planRoot .v2-lawbody .v2-quote,#planRoot .v2-lawbody .v2-stat{font-size:12px}
+#planRoot .v2-lawbody .p3s-more{margin:8px 0 0;font-size:12.5px}
+#planRoot .v2-lawbody .p3s-more>summary{cursor:pointer;color:var(--sw-mut,#4A4842);padding:4px 0}
+#planRoot .v2-lawbody .p3s-note{margin:6px 0 0;font-size:12px;color:var(--sw-mut,#4A4842);line-height:1.55}
+#planRoot .v2-lawbody .v2-sub h5{margin:10px 0 4px;font-family:var(--f-mono,monospace);font-size:10.5px;letter-spacing:.06em;color:var(--sw-mut,#4A4842);font-weight:600}
+/* 설계 개요 미리보기 모달 */
+#planRoot .v2-sheetmodal{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:20px}
+#planRoot .v2-sheetmodal[hidden]{display:none}
+#planRoot .v2-sheetmodal-back{position:absolute;inset:0;background:rgba(20,20,19,.5);backdrop-filter:blur(2px)}
+#planRoot .v2-sheetmodal-box{position:relative;z-index:1;display:flex;flex-direction:column;width:min(1280px,100%);height:min(860px,100%);background:#F7F6F2;border:1px solid rgba(20,20,19,.14);border-radius:18px;box-shadow:0 24px 64px rgba(20,20,19,.3);overflow:hidden;animation:v2modal .22s var(--ap-ease,cubic-bezier(.22,1,.36,1)) both}
+@keyframes v2modal{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#planRoot .v2-sheetmodal-box{animation:none!important}}
+#planRoot .v2-sheetmodal-h{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 20px;border-bottom:1px solid var(--ap-line,rgba(20,20,19,.12));background:#fff}
+#planRoot .v2-sheetmodal-h h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em;color:var(--sw-ink,#141413)}
+#planRoot .v2-sheetmodal-h p{margin:2px 0 0;font-size:12px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-sheetmodal-act{display:flex;align-items:center;gap:8px;margin-left:auto}
+#planRoot .v2-sheetmodal-act .btn{border-radius:999px;padding:0 16px;min-height:36px;font-size:13px;font-weight:600;white-space:nowrap}
+#planRoot .v2-sheetmodal-act #plPng{background:#fff;border:1px solid var(--ap-line,rgba(20,20,19,.16));color:var(--sw-ink,#141413)}
+#planRoot .v2-sheetmodal-act #plPng:hover{border-color:var(--sw-ink,#141413)}
+#planRoot .v2-sheetmodal-act #plPrint{background:var(--sw-ink,#141413);border:1px solid var(--sw-ink,#141413);color:#fff}
+#planRoot .v2-sheetmodal-x{width:36px;min-width:36px!important;padding:0!important;border:0!important;background:transparent!important;color:var(--sw-mut,#4A4842);font-size:15px;line-height:1}
+#planRoot .v2-sheetmodal-x:hover{color:var(--sw-ink,#141413)}
+#planRoot .v2-sheetmodal-body{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 20px 18px;background:#F1EFE7}
+#planRoot .v2-sheetmodal-body .plov{background:transparent;margin:0 auto;padding:0}
+#planRoot .v2-sheetmodal-body .plfit{box-shadow:0 8px 26px rgba(20,20,19,.14),0 0 0 1px rgba(20,20,19,.1)}
+#planRoot .v2-sheetempty{margin:0;padding:24px 4px;text-align:center;font-size:13px;color:var(--sw-mut,#4A4842)}
 `;
 
   function injectCss() {
@@ -910,7 +1033,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
    *  ① 주소·기본조건 → ② 대지·면적/안 선택(A·B·C) → ③ 타입·비주거·가정값 → ④ 간편 결과
    *  · 예시 필지·지번을 한 번 넣으면 A·B·C 3안을 만들어 뒤 단계까지 모든 입력을 빈칸 없이 채운다.
    *  · 결과는 간편 요약(선택안 KPI·법령/영향평가 배지·입지·설치제한 자동 가늠·핵심 경고)만 먼저 보이고,
-   *    상세 16규칙·학습 카드·검산표·설계개요 시트는 접이식 상세 보기로 숨긴다. */
+   *    하단은 3개 탭(3안 비교·상세 검산·관련 법규)으로, 설계 개요 A3 시트는 미리보기 모달로 연다. */
   var PA = window.PlanApp || null;
 
   function zoneOptions(selected) {
@@ -1223,7 +1346,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       if (!ok) return false;
     }
     H.fill(scenes, null, false);   // 현재 단계(1단계)는 그대로 → 사용자가 「다음 → 다음」으로 이어서 확인
-    P3.autoFilled = true; P3.altSel = 'A';
+    P3.autoFilled = true; P3.altSel = 'A'; P3.detailTab = 'cmp'; closeSheetModal();
     try { P3.lastScnStr = stableStr(H.P.scn); } catch (e) {}
     P3.cardDirty = true; P3.altDirty = true; P3.resDirty = true; scheduleEnhance();
     toast2('입력값을 채웠습니다');
@@ -1705,7 +1828,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     }).join('');
     var notes = ((imp && imp.warnings) || []).slice();
     var bad = rr ? rr.검산.filter(function (c) { return c.판정 === '부적합'; }).length : 0;
-    if (bad) notes.unshift('검산 부적합 ' + bad + '건 — 아래 상세 ② 검산표에서 확인');
+    if (bad) notes.unshift('검산 부적합 ' + bad + '건 — 아래 「상세 검산」에서 확인');
     var noteHtml = notes.length ? '<ul class="v2-notes">' + notes.map(function (w) { return '<li>' + esc(cleanUi(w)) + '</li>'; }).join('') + '</ul>' : '';
     if (!chips.length && !impHtml && !noteHtml) return '';
     return '<div class="v2-conf">' +
@@ -1860,16 +1983,109 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       '<ul class="v2-cklist">' + rows + '</ul></section>';
   }
 
-  /* ── 결과 요약 제목 옆 A·B·C 탭 + 이 안으로 개요 채우기 버튼 ─────── */
+  /* ── 결과 요약 제목 옆 A·B·C 탭 + 설계 개요 미리보기·인쇄 · 이 안으로 개요 채우기 ── */
   function resHeadHtml() {
     var r = P3.result, cur = curAlt();
     var tabs = ['A', 'B', 'C'].map(function (k) {
       var has = !!(r && r.alternatives && r.alternatives[k]);
       return '<button type="button" role="tab" class="v2-alttab" data-p3alt="' + k + '" aria-selected="' + (k === cur) + '"' + (has ? '' : ' disabled') + '>' + k + '안</button>';
     }).join('');
-    var apply = (r && r.alternatives && r.alternatives[cur]) ? '<button type="button" class="btn sm p3s-apply" data-applyalt="' + cur + '">이 안으로 개요 채우기 →</button>' : '';
-    return { tabs: tabs, apply: apply };
+    var hasAlt = !!(r && r.alternatives && r.alternatives[cur]);
+    var preview = hasAlt ? '<button type="button" class="btn sm v2-prevbtn" data-sheetopen aria-haspopup="dialog" aria-controls="plSheetModal">설계 개요 미리보기 · 인쇄</button>' : '';
+    var apply = hasAlt ? '<button type="button" class="btn sm p3s-apply" data-applyalt="' + cur + '">이 안으로 개요 채우기 →</button>' : '';
+    return { tabs: tabs, apply: preview + apply };
   }
+
+  /* ── 「3안 비교」 탭 — A·B·C 핵심 수치 비교표 (v2.5) ───────────────────
+   *   용적률·건폐율·연면적·세대수·층수·주차만 한 표로 비교한다.
+   *   3안이 같은 항목은 옅게(동일), 차이가 나는 항목은 진하게 강조하고 지금 보는 안 열에 표시를 둔다. */
+  function cmpHtmlV2() {
+    var H = planHook(); if (!H || !H.P || !H.P.scn || !H.P.scn.length) return null;
+    try { if (typeof H.syncCur === 'function') H.syncCur(); } catch (e) {}
+    if (typeof PA === 'undefined' || !PA || !PA.compute) return null;
+    var P = H.P, r = P3.result;
+    var cols = P.scn.map(function (sc, i) {
+      var m = /^안\s*([ABC])/i.exec(sc.name || '');
+      var key = m ? m[1].toUpperCase() : (['A', 'B', 'C'][i] || 'A');
+      var a = r && r.alternatives && r.alternatives[key];
+      var nm = a && a.name ? shortAltName(a) : '';
+      var uw = (a && a.plan && (a.plan.unitWord || a.plan.unitsKind)) || '세대';
+      var rr = null;
+      try { var inp = H.toInput(sc.d); if (inp.대지면적 > 0 && inp.타입.length) rr = PA.compute(inp); } catch (e) {}
+      return { key: key, name: nm, rr: rr, on: i === P.cur, uw: uw };
+    });
+    if (!cols.length) return null;
+    var n = function (v, d) { return nf(v, d == null ? 0 : d); };
+    var pct = function (v) { return (v == null || !isFinite(+v)) ? null : ((+v).toFixed(1).replace(/\.0$/, '') + '%'); };
+    var lawOf = function (c) { var k = c.rr && c.rr.주차; return k ? ((k.법정공동 || 0) + (k.법정근생 || 0) + (k.법정노유자 || 0)) : null; };
+    var rows = [
+      { label: '용적률', main: function (c) { return c.rr ? pct(c.rr.용적률 * 100) : null; } },
+      { label: '건폐율', main: function (c) { return c.rr ? pct(c.rr.건폐율 * 100) : null; } },
+      { label: '연면적', main: function (c) { return c.rr ? n(c.rr.연면적, 0) + '㎡' : null; },
+        sub: function (c) { return c.rr ? '지상 ' + n(c.rr.지상연면적, 0) + ' · 지하 ' + n(c.rr.지하연면적, 0) : ''; } },
+      { label: '세대수', main: function (c) { return c.rr ? n(c.rr.세대수, 0) + c.uw : null; } },
+      { label: '층수', main: function (c) { return c.rr ? '지상 ' + n(c.rr.규모.지상층수, 0) + ' · 지하 ' + n(c.rr.규모.지하층수, 0) : null; },
+        sub: function (c) { return c.rr && c.rr.규모.높이 ? '높이 ' + n(c.rr.규모.높이, 1) + 'm' : ''; } },
+      { label: '주차', main: function (c) { return c.rr ? n(c.rr.주차.총주차, 0) + '대' : null; },
+        sub: function (c) { if (!c.rr) return ''; var law = lawOf(c), d = c.rr.주차.총주차 - law; return '법정 ' + n(law, 0) + '대 · ' + (d >= 0 ? '여유 +' + n(d, 0) : '부족 ' + n(-d, 0)) + '대'; },
+        bad: function (c) { return !!(c.rr && c.rr.주차.총주차 < lawOf(c)); } }
+    ];
+    var head = '<thead><tr><th class="v2-cmpc0">구분</th>' + cols.map(function (c) {
+      return '<th class="v2-cmpalt' + (c.on ? ' on' : '') + '" scope="col"><div class="v2-cmphd"><span class="v2-cmpk">' + esc(c.key) + '안</span>' + (c.on ? '<span class="v2-cmpsel">현재</span>' : '') + '</div>' +
+        (c.name ? '<span class="v2-cmpnm" title="' + esc(c.name) + '">' + esc(c.name) + '</span>' : '') + '</th>';
+    }).join('') + '</tr></thead>';
+    var body = '<tbody>' + rows.map(function (row) {
+      var mains = cols.map(function (c) { return row.main(c); });
+      var valid = mains.filter(function (x) { return x != null; });
+      var same = valid.length > 1 && valid.every(function (x) { return x === valid[0]; });
+      var cells = cols.map(function (c, i) {
+        var mv = mains[i];
+        if (mv == null) return '<td' + (c.on ? ' class="on"' : '') + '><span class="v2-cmpnone">입력 없음</span></td>';
+        var sb = row.sub ? row.sub(c) : '';
+        var bad = row.bad ? row.bad(c) : false;
+        return '<td' + (c.on ? ' class="on"' : '') + '><span class="v2-cmpv">' + esc(mv) + '</span>' + (sb ? '<span class="v2-cmps' + (bad ? ' bad' : '') + '">' + esc(sb) + '</span>' : '') + '</td>';
+      }).join('');
+      return '<tr class="' + (same ? 'same' : 'diff') + '"><th scope="row">' + esc(row.label) + (same ? '' : '<i class="v2-cmpdot" aria-hidden="true"></i>') + '</th>' + cells + '</tr>';
+    }).join('') + '</tbody>';
+    return '<div class="v2-cmpwrap"><table class="v2-cmptbl" aria-label="A·B·C 3안 핵심 수치 비교"><colgroup><col class="v2-cmpc0"><col><col><col></colgroup>' + head + body + '</table></div>';
+  }
+
+  /* ── v2.5 하단 상세 탭 전환 · 설계 개요 미리보기 모달 ─────────────── */
+  function syncDetailTab(name, animate) {
+    var wrap = document.getElementById('p3DetailTabs'); if (!wrap) return;
+    var cur = name || P3.detailTab || 'cmp';
+    P3.detailTab = cur;
+    $$('.v2-dtab', wrap).forEach(function (b) {
+      var on = b.getAttribute('data-dtab') === cur;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    $$('.v2-dpane', wrap).forEach(function (p) {
+      var on = p.getAttribute('data-dtab') === cur;
+      var wasShown = !p.hidden;
+      p.hidden = !on;
+      if (on && animate && !wasShown) {
+        p.classList.remove('v2-dswap'); void p.offsetWidth; p.classList.add('v2-dswap');
+        setTimeout(function () { try { p.classList.remove('v2-dswap'); } catch (e) {} }, 520);
+      }
+    });
+  }
+  function selectDetailTab(name) { if (name === 'cmp' || name === 'calc' || name === 'law') syncDetailTab(name, true); }
+
+  function sheetModalEl() { return document.getElementById('plSheetModal'); }
+  function openSheetModal() {
+    var m = sheetModalEl(); if (!m) return;
+    var r = P3.result, cur = curAlt();
+    var a = r && r.alternatives && r.alternatives[cur];
+    var sub = document.getElementById('plSheetSub');
+    if (sub) sub.textContent = 'A3 가로 · ' + (a && a.name ? a.name : (cur + '안')) + ' · 인쇄 또는 PNG 저장(300dpi)';
+    m.hidden = false;
+    var body = m.querySelector('.v2-sheetmodal-body'); if (body) body.scrollTop = 0;
+    var fit = function () { var H = planHook(); if (H && H.fitSheet) { try { H.fitSheet(); } catch (e) {} } };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { fit(); setTimeout(fit, 70); }); else { fit(); setTimeout(fit, 70); }
+  }
+  function closeSheetModal() { var m = sheetModalEl(); if (m && !m.hidden) m.hidden = true; }
+  function sheetModalOpen() { var m = sheetModalEl(); return !!(m && !m.hidden); }
 
   /* ── 4단계 — 결과 요약 (선택한 안 하나만) ────────────────────────── */
   function siteStopHtml(s) {
@@ -1909,6 +2125,35 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       checklistHtml(alt, l, imp, site);
   }
 
+  /* ── 「관련 법규」 탭 — 적용 법령 조항 · 판정 근거 · 실무 체크포인트 (v2.5) ──
+   *  · 접이식 「상세 ④ 법령 판정 …」을 없애고 탭 패널 안에 바로 정리한다.
+   *  · 학습 카드·기준 스냅샷·규칙 코드처럼 내부 작업 용어는 화면에 쓰지 않는다. */
+  function lawCheckPointsHtml(card) {
+    var cps = (card && card.checkPoints) || [];
+    if (!cps.length) return '';
+    return '<ul class="v2-cp">' + cps.map(function (p) {
+      return '<li><span class="v2-stop-tag">' + esc(cleanUi(p.tag || '')) + '</span> ' + esc(cleanUi(p.what || p.reason || '')) +
+        (p.how ? ' <i>→ ' + esc(cleanUi(p.how)) + '</i>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function lawStopHtml(s) {
+    var items = (s && s.checkItems) || [];
+    return '<li class="v2-stop"><div class="v2-stop-h">' + (s.tag ? '<span class="v2-stop-tag">' + esc(cleanUi(s.tag)) + '</span>' : '') + '</div>' +
+      '<div class="v2-stop-r"><b>' + esc(cleanUi(s.ruleTitle || '')) + '</b> ' + esc(cleanUi(s.reason || '')) + '</div>' +
+      (items.length ? '<div class="v2-stop-c">확인할 항목: ' + items.map(function (x, i) { return '<span>' + (i + 1) + '. ' + esc(cleanUi(x)) + '</span>'; }).join(' ') + '</div>' : '') + '</li>';
+  }
+  function lawRuleHtml(r) {
+    var short = cleanUi(String(r.message || '').replace(/\s+/g, ' '));
+    if (short.length > 110) short = short.slice(0, 110) + '…';
+    var cp = (r.card && r.card.checkPoints) || [];
+    return '<details class="v2-rule" data-rid="' + esc(r.id) + '"><summary>' + chip(r.status) + ' <b>' + esc(cleanUi(r.title || '')) + '</b><span class="v2-rmsg">' + esc(short) + '</span></summary>' +
+      '<div class="v2-rbody"><p class="v2-rfull">' + esc(cleanUi(r.message || '')) + '</p>' + findingsHtml(r, true) +
+      '<div class="v2-sub"><h5>판정 근거</h5>' + basisHtml(r.basis, true) + '</div>' +
+      (r.stops && r.stops.length ? '<div class="v2-sub"><h5>설계 단계 반영</h5><ul class="v2-stoplist">' + r.stops.map(lawStopHtml).join('') + '</ul></div>' : '') +
+      (cp.length ? '<div class="v2-sub"><h5>실무 확인 포인트</h5>' + lawCheckPointsHtml(r.card) + '</div>' : '') +
+      '</div></details>';
+  }
+
   function detailHtml() {
     var r = P3.result; if (!r) return '';
     var k = curAlt();
@@ -1917,35 +2162,38 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     var l = liveRlaw(a, k, site) || a.rlaw; if (!l) return '';
     var s = l.summary || {};
     var stops = l.stops || [];
-    var cards = l.cards || [];
-    var order = { '확인필요': 0, '대상': 1, '비대상': 2 };
-    var sorted = cards.slice().sort(function (x, y) { return (order[x.state] == null ? 9 : order[x.state]) - (order[y.state] == null ? 9 : order[y.state]); });
     var siteStops = (site && site.stopFields) || [];
     var notes = [].concat((r.caps && r.caps.notes) || [], r.notes || []);
-    var html = '<details class="v2-det" id="p3DetLaw"><summary>상세 ④ 법령 판정 상세 · 학습 카드 ' + cards.length + '장 · 기준 스냅샷</summary><div class="v2-detbody">';
-    html += '<div class="p3s-sum"><span class="v2-b st-pass">적합 ' + (s.pass || 0) + '</span><span class="v2-b st-fail">불일치 ' + (s.fail || 0) + '</span>' +
-      '<span class="v2-b st-stop">설계 반영 ' + (s.stop || 0) + '</span><span class="v2-b st-na">해당 없음 ' + (s.na || 0) + '</span>' +
-      '<span class="p3s-sum-n">설계 단계 반영 ' + stops.length + '건</span>' +
-      '<span class="p3s-sum-m">' + esc(a.name || '') + ' · 기준일 ' + esc(l.baseDate || V2.baseDate) + '</span></div>';
-    if (l.snapshot && l.snapshot.lines && l.snapshot.lines.length) html += '<details class="v2-snap"><summary>기준 스냅샷 3줄 (기준 시점 · 상위법 버전 · 조례)</summary><ul>' + l.snapshot.lines.map(function (x) { return '<li>' + esc(cleanUi(x)) + '</li>'; }).join('') + '</ul></details>';
+    var rank = { 'FAIL': 0, 'STOP': 1, 'PASS': 2, 'NA': 3 };
+    var rules = (l.rules || []).slice().sort(function (x, y) {
+      var d = (rank[x.status] == null ? 9 : rank[x.status]) - (rank[y.status] == null ? 9 : rank[y.status]);
+      return d || String(x.id || '').localeCompare(String(y.id || ''));
+    });
+    var html = '<div class="v2-lawbody">';
+    html += '<div class="v2-lawsum"><span class="v2-b st-pass">적합 ' + (s.pass || 0) + '</span>' +
+      '<span class="v2-b st-fail">불일치 ' + (s.fail || 0) + '</span>' +
+      '<span class="v2-b st-stop">설계 반영 ' + (s.stop || 0) + '</span>' +
+      '<span class="v2-b st-na">해당 없음 ' + (s.na || 0) + '</span>' +
+      '<span class="v2-lawmeta">' + esc(a.name || '') + ' · 기준일 ' + esc(l.baseDate || V2.baseDate) + '</span></div>';
+    if (stops.length) {
+      html += '<section class="v2-lawsec" id="p3LawStops"><div class="v2-sec-h"><b>실무 체크포인트</b><span>설계 단계에서 반영·확인</span><span class="v2-sec-n">' + stops.length + '건</span></div>' +
+        '<ul class="v2-lawlist">' + stops.map(lawStopHtml).join('') + '</ul></section>';
+    }
+    html += '<section class="v2-lawsec" id="p3LawRules"><div class="v2-sec-h"><b>적용 법령 조항</b><span>조항별 판정과 근거 법조문</span><span class="v2-sec-n">' + rules.length + '항목</span></div>' +
+      '<div class="v2-rules">' + rules.map(lawRuleHtml).join('') + '</div></section>';
     var impAll = liveImpacts(a, k, site);
     if (impAll && impAll.items && impAll.items.length) {
-      html += '<details class="p3s-more" id="p3ImpDet"><summary>입지·설치제한 상세 — 자동 가늠 근거 (' + impAll.items.length + ')</summary><ul class="v2-stoplist">' + impAll.items.map(function (it) {
-        var stt = it.tone === 'stop' ? '설계 단계 검토' : cleanUi(it.status);
-        return '<li class="v2-imp-det"><div class="v2-stop-h"><b>' + esc(it.label) + '</b> <span class="v2-impb t-' + esc(it.tone || 'na') + '">' + esc(stt) + '</span></div>' +
-          '<div class="v2-stop-r">' + esc(cleanUi(it.detail || '')) + '</div>' + (it.basis ? '<div class="v2-stop-c">' + esc(cleanUi(it.basis)) + '</div>' : '') + '</li>';
-      }).join('') + '</ul></details>';
+      html += '<section class="v2-lawsec" id="p3LawImpacts"><div class="v2-sec-h"><b>입지 · 설치제한 판정 근거</b><span>주소 조회 주변 현황 기준</span><span class="v2-sec-n">' + impAll.items.length + '항목</span></div>' +
+        '<ul class="v2-lawlist">' + impAll.items.map(function (it) {
+          var stt = it.tone === 'stop' ? '설계 단계 검토' : cleanUi(it.status);
+          return '<li><div class="v2-law-h"><b>' + esc(it.label || '') + '</b> <span class="v2-impb t-' + esc(it.tone || 'na') + '">' + esc(stt) + '</span></div>' +
+            (it.detail ? '<p>' + esc(cleanUi(it.detail)) + '</p>' : '') +
+            (it.basis ? '<p class="v2-law-b">' + esc(cleanUi(it.basis)) + '</p>' : '') + '</li>';
+        }).join('') + '</ul></section>';
     }
-    html += '<div class="p3s-block"><div class="p3s-bt">설계 단계 반영 (도면·자료 확인) <b>' + stops.length + '</b>건</div>' +
-      (stops.length ? '<ul class="v2-stoplist">' + stops.map(function (st) { return stopItemHtml(st, true); }).join('') + '</ul>' : '<p class="v2-none">설계 단계 반영 항목이 없습니다.</p>') + '</div>';
-    if (siteStops.length) html += '<details class="p3s-more" id="p3Stops"><summary>지번 조회에서 확인하지 못한 입력 ' + siteStops.length + '건</summary><ul class="v2-stoplist">' + siteStops.map(siteStopHtml).join('') + '</ul></details>';
-    html += '<div class="p3s-block"><div class="p3s-bt">학습 카드 <b>' + cards.length + '</b>장 <span>① 근거 법조문 · ② 단계 간 연계 이유 · ③ 설계 시 확인 포인트</span></div>' +
-      '<div class="p3s-cards">' + sorted.map(function (c, i) {
-        return '<details class="v2-cardx" data-cardid="' + esc(c.cardId || '') + '"' + ((c.state === '확인필요' || i === 0) ? ' open' : '') + '><summary>' + chipStateKr(c.state) + ' <b>' + esc(cleanUi(c.title || '')) + '</b></summary>' + cardMiniHtml(c, true) + '</details>';
-      }).join('') + '</div></div>';
-    html += '<details class="p3s-more"><summary>법령 판정 상세 (' + ((l.rules || []).length) + ')</summary><div class="v2-rules">' + (l.rules || []).map(function (rr) { return ruleHtml(rr, true); }).join('') + '</div></details>';
-    if (notes.length) html += '<details class="p3s-more"><summary>계산 메모 (' + notes.length + ')</summary><p class="p3s-note">' + notes.map(function (x) { return esc(cleanUi(x)); }).join('<br>') + '</p></details>';
-    html += '</div></details>';
+    if (siteStops.length) html += '<details class="p3s-more" id="p3Stops"><summary>주소 조회로 확인하지 못한 입력 ' + siteStops.length + '건</summary><ul class="v2-stoplist">' + siteStops.map(siteStopHtml).join('') + '</ul></details>';
+    if (notes.length) html += '<details class="p3s-more"><summary>참고 메모 (' + notes.length + ')</summary><p class="p3s-note">' + notes.map(function (x) { return esc(cleanUi(x)); }).join('<br>') + '</p></details>';
+    html += '</div>';
     return html;
   }
 
@@ -2022,6 +2270,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     ensureCard();
     ensureResHead();
     ensureResult();
+    syncDetailTab(P3.detailTab || 'cmp', false);
   }
 
   var enhancePending = false;
@@ -2034,12 +2283,17 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 
   function clearSite() {
     P3.result = null; P3.gen++; P3.autoFilled = false; P3.lastScnStr = ''; P3.altDirty = true; P3.resDirty = true; P3.cardDirty = true;
+    P3.detailTab = 'cmp'; closeSheetModal();
     P3.site = null; P3.src = null; P3.lookup = { kind: '', text: '' }; P3.err = '';
     scheduleEnhance();
   }
 
   function onP3Click(e) {
-    var t = e.target && e.target.closest ? e.target.closest('button') : null; if (!t) return;
+    var el = e.target && e.target.closest ? e.target : null; if (!el) return;
+    if (el.closest('[data-sheetclose]')) { closeSheetModal(); return; }
+    var t = el.closest('button'); if (!t) return;
+    if (t.dataset.dtab) { selectDetailTab(t.dataset.dtab); return; }
+    if (t.closest('[data-sheetopen]')) { openSheetModal(); return; }
     if (t.id === 'plNew' || t.id === 'plDel') { clearSite(); return; }
     if (t.dataset.mock) { pickMock(t.dataset.mock); return; }
     if (t.id === 'p3Lookup') { doLookup(true); return; }
@@ -2076,12 +2330,10 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       root.addEventListener('input', onP3Input);
       root.addEventListener('change', onP3Change);
       root.addEventListener('click', function () { setTimeout(scheduleEnhance, 45); });
-      // 접이식 「상세 ① 설계 개요 시트」를 열면 그때 A3 시트를 화면 폭에 맞춘다
-      root.addEventListener('toggle', function (e) {
-        if (e.target && e.target.id === 'plDetSheet' && e.target.open) {
-          setTimeout(function () { var H = planHook(); if (H && H.fitSheet) { try { H.fitSheet(); } catch (x) {} } }, 30);
-        }
-      }, true);
+      // 설계 개요 미리보기 모달 — Esc 로 닫기
+      document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Escape' || e.key === 'Esc') && sheetModalOpen()) closeSheetModal();
+      });
       if (window.MutationObserver) {
         root.__p3mo = new MutationObserver(function () { scheduleEnhance(); });
         root.__p3mo.observe(root, { childList: true, subtree: true });
@@ -2302,6 +2554,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
   V2.P3 = P3; V2.EX = EX; V2.clearSite = clearSite; V2.liveImpacts = liveImpacts; V2.impactShort = impactShort; V2.altMetrics = altMetrics; V2.liveRlaw = liveRlaw;
   V2.lookup = doLookup; V2.runPlan3 = generateABC; V2.generate = generateABC; V2.applyAlt = applyAltToProject; V2.pickMock = pickMock; V2.runExcelReview = runExcelReview;
   V2.curAlt = curAlt; V2.resultTopHtml = resultTopHtml; V2.detailHtml = detailHtml; V2.altPickHtml = altPickHtml; V2.planCardHtml = planCardHtml; V2.pickAlt = pickAlt; V2.checklistOf = checklistOf; V2.cleanUi = cleanUi;
+  V2.cmpHtml = cmpHtmlV2; V2.shortAltName = shortAltName; V2.selectDetailTab = selectDetailTab; V2.openSheet = openSheetModal; V2.closeSheet = closeSheetModal; V2.sheetOpen = sheetModalOpen;
   V2.engines = { rex: REX.VERSION, rlaw: RLAW.VERSION, plan3: P3E.VERSION };
   window.ReviewV2 = V2;
 })();
