@@ -29,8 +29,57 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (RLawArg) {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var DEFAULT_BASE_DATE = '2026-12-18';
+  /* 서울 외 주요 지자체 도시계획 조례 용도지역별 기본 상한(참고 표 — 원문 확인 필요).
+     2026-12-20 확인: 인천(조례 §65, 2026-07-13)·부산(조례 §50, 2026-04-08)·경기 주요 시(각 시 도시계획 조례).
+     표에 없는 지역·용도지역은 기존처럼 국토계획법 시행령 §84·§85 범위 상한(잠정)으로 떨어진다. */
+  var REGIONAL_ORD = {
+    '인천': { name: '인천광역시 도시계획 조례', basis: '인천광역시 도시계획 조례 §64·§65 (시행 2026-07-13)',
+      zones: { z1jeon: [50, 80], z2jeon: [50, 120], z1il: [60, 200], z2il: [60, 250], z3il: [50, 300], junjugeo: [60, 500] } },
+    '부산': { name: '부산광역시 도시계획 조례', basis: '부산광역시 도시계획 조례 §49·§50 (시행 2026-04-08)',
+      zones: { z1jeon: [50, 100], z2jeon: [50, 120], z1il: [60, 180], z2il: [60, 220], z3il: [50, 300], junjugeo: [70, 400],
+               center: [80, 1300], general: [80, 1000], near: [70, 700], distrib: [80, 800],
+               jeongong: [70, 300], ilgong: [70, 350], jungong: [70, 400], bogan: [20, 60], saengsan: [20, 80], jayeon: [20, 80] } },
+    '경기': { name: '경기도 시 도시계획 조례', basis: '각 시 도시계획 조례 용도지역별 상한(2026-12 확인)',
+      cities: {
+        '성남시': { basis: '성남시 도시계획 조례 §66·§67 (시행 2026-10-26)',
+          zones: { z1jeon: [50, 100], z2jeon: [50, 120], z1il: [60, 160], z2il: [60, 210], z3il: [50, 280], junjugeo: [70, 400],
+                   center: [80, 1000], general: [80, 800], near: [70, 600], distrib: [80, 600],
+                   jeongong: [70, 300], ilgong: [70, 350], jungong: [70, 400], bogan: [20, 70], saengsan: [20, 50], jayeon: [20, 100] } },
+        '용인시': { basis: '용인시 도시계획 조례 §50·§55 (시행 2026-12-02)',
+          zones: { z1jeon: [50, 100], z2jeon: [50, 150], z1il: [60, 200], z2il: [60, 240], z3il: [50, 290], junjugeo: [70, 450] } },
+        '수원시': { basis: '수원시 도시계획 조례 §66·§70',
+          zones: { z3il: [40, 300] } },
+        '고양시': { basis: '고양시 도시계획 조례 §56·§61', zones: { z3il: [50, 250] } },
+        '화성시': { basis: '화성시 도시계획 조례 §52·§57', zones: { z3il: [50, 270] } },
+        '부천시': { basis: '부천시 도시계획 조례 §54·§57', zones: { z3il: [50, 280] } },
+        '안양시': { basis: '안양시 도시계획 조례 §49·§50', zones: { z3il: [50, 280] } },
+        '남양주시': { basis: '남양주시 도시계획 조례 §41·§47', zones: { z3il: [50, 300] } },
+        '안산시': { basis: '안산시 도시계획 조례 §51·§56', zones: { z3il: [50, 300] } },
+        '평택시': { basis: '평택시 도시계획 조례 §56·§61', zones: { z3il: [50, 300] } }
+      } }
+  };
+  function regionalCapOf(site, zoneKey) {
+    if (!site || !zoneKey) return null;
+    var reg = site.region;
+    if (reg === '경기') {
+      var g = REGIONAL_ORD['경기'];
+      var text = String(site.sgg || '') + ' ' + String(site.address || '') + ' ' + String(site.jibun || '');
+      var cities = Object.keys(g.cities);
+      for (var i = 0; i < cities.length; i++) {
+        if (text.indexOf(cities[i]) >= 0) {
+          var c = g.cities[cities[i]];
+          if (c.zones[zoneKey]) return { bcr: c.zones[zoneKey][0], far: c.zones[zoneKey][1], name: cities[i] + ' 도시계획 조례', basis: c.basis };
+          return null;
+        }
+      }
+      return null;
+    }
+    var r = REGIONAL_ORD[reg];
+    if (!r || !r.zones || !r.zones[zoneKey]) return null;
+    return { bcr: r.zones[zoneKey][0], far: r.zones[zoneKey][1], name: r.name, basis: r.basis };
+  }
   var TOL = { area: 0.01, pct: 0.01, count: 0.5, height: 0.01 };
 
   function getRLaw() {
@@ -204,9 +253,9 @@
   };
 
   var VARIANT_META = {
-    A: { key: 'A', name: 'A안 · 법정 최대 사업성안', short: 'A안', concept: '법정 용적률 상한(한시완화 포함, 기준일 체크)을 그대로 쓰고 유형별 기준 건폐율로 배치 — 연면적·세대수를 최대로 뽑는 안. 문턱(심의·영향평가)은 그대로 감수한다.' },
-    B: { key: 'B', name: 'B안 · 심의·공사비 문턱 최적화안', short: 'B안', concept: '시 건축위 심의(21층·10만㎡)와 교통영향평가 문턱 직전으로 용적률을 낮추고, 지상주차 40%로 지하 굴착·지하층수를 줄이는 안.' },
-    C: { key: 'C', name: 'C안 · 타입·용도 균형안', short: 'C안', concept: '용적률 상한의 85%(준공업 지산 80%)로 여유를 두고, 전용평형 믹스(59/84 등)와 주상복합 비주거 비율을 균형 배치하는 안.' }
+    A: { key: 'A', name: 'A안 · 법정 최대 사업성안', short: 'A안', concept: '법정 용적률 상한(한시완화 포함, 기준일 체크)을 100%까지 채우고 기준 건폐율·최소형 타입(59㎡) 중심으로 세대수를 최대로 뽑는 안. 문턱(심의·영향평가)은 그대로 감수한다.' },
+    B: { key: 'B', name: 'B안 · 심의·공사비 문턱 최적화안', short: 'B안', concept: '용적률은 법정 상한을 채우되 시 건축위 심의(21층·10만㎡)·교통영향평가 문턱을 넘는 입지에서는 문턱 직전 최대치로 맞추고, 건폐율을 +2%p 올려 동수·층수를 줄이며 지상주차 40%로 지하 굴착을 줄이는 안. 문턱에 걸리지 않는 입지에서는 상한을 그대로 채운다.' },
+    C: { key: 'C', name: 'C안 · 타입·용도 균형안', short: 'C안', concept: '용적률은 법정 상한을 100%까지 채우고, 건폐율을 −2%p 낮춰 동간거리·일조 여유를 두며 전용평형 믹스(소형·중대형 혼합)와 주상복합·지식산업센터 비주거 비율을 균형 배치하는 안.' }
   };
 
   // ────────────────────────────────────────────────────────────── 부대복리(서울 주택 조례 별표1·규정 §55조의2, PlanApp.amenLegal과 동일 구간)
@@ -228,7 +277,12 @@
     if (units >= 150) group.push({ name: '경로당', law: r2(amenTier(units, [[300, 99], [500, 198], [1000, 330], [1500, 580], [2000, 725]], 0.2)), plan: null });
     if (units >= 300) group.push({ name: '어린이집', law: r2(amenTier(units, [[500, 198], [1000, 330], [1500, 580], [2000, 725]], 0.2)), plan: null });
     if (units >= 300) group.push({ name: '작은도서관', law: r2(amenTier(units, [[500, 108], [1000, 158], [1500, 203], [2000, 298]], 0.1)), plan: null });
-    if (units >= 150) group.push({ name: '어린이놀이터', law: null, plan: units < 300 ? 300 : 500 });
+    // 어린이놀이터 — 150~300세대 미만은 적정 면적(계획 300㎡), 300~1,000세대 미만 200+(세대수−300)×1㎡, 1,000세대 이상 500+(세대수−1,000)×0.7㎡
+    // (지자체 주택 조례 어린이놀이터 설치기준 — 예: 수원시 주택 조례 제6조③2 — 해당 시 조례 확인)
+    if (units >= 150) {
+      var playLaw = units < 300 ? null : r2(units < 1000 ? 200 + (units - 300) * 1 : 500 + (units - 1000) * 0.7);
+      group.push({ name: '어린이놀이터', law: playLaw, plan: playLaw != null ? Math.ceil(playLaw * 100) / 100 : 300 });
+    }
     if (units >= 500) {
       group.push({ name: '주민운동시설', law: null, plan: 300 });
       group.push({ name: '다함께돌봄센터', law: TH.CARE_AREA, plan: TH.CARE_AREA });
@@ -310,7 +364,9 @@
         }
         return { bcr: Z.bcr, far: far, bcrBase: Z.bcr, farBase: Z.far, reliefApplied: relief, reliefDate: reliefDate, provisional: false };
       }
-      // 서울 외: 서울 조례 값을 쓸 수 없다 → 국토계획법 시행령 §84·§85 범위의 상한으로 '잠정 계산'
+      // 서울 외: 서울 조례 값을 쓸 수 없다 → 시·도·시 조례 표(있으면 그 값) 또는 국토계획법 시행령 §84·§85 범위 상한으로 '잠정 계산'
+      var rc = regionalCapOf(site, key);
+      if (rc) return { bcr: rc.bcr, far: rc.far, bcrBase: Z.bcr, farBase: Z.far, reliefApplied: false, reliefDate: null, provisional: true, ordName: rc.name, ordBasis: rc.basis };
       return { bcr: Z.bcrMax, far: Z.farMax, bcrBase: Z.bcr, farBase: Z.far, reliefApplied: false, reliefDate: null, provisional: true };
     }
 
@@ -363,7 +419,12 @@
     if (site.districtUnitPlan === true) {
       notes.push('지구단위계획구역 — 세부 고시값(건폐율·용적률·높이·층수) 미입력이면 확인 필요(S-07·S-12). 현재 상한은 ' + (gosiApplied ? '입력 고시값' : '조례 상한 잠정치') + '.');
     }
-    if (provisional) notes.push('서울 외 지역(' + (site.region || '미상') + ') — 서울 조례 상한 대신 국토계획법 시행령 §84·§85 범위 상한으로 잠정 계산. 해당 시·도 조례 확인 필요.');
+    if (provisional) {
+      var ordHit = list.map(function (z) { return regionalCapOf(site, z.key); }).filter(Boolean)[0];
+      notes.push(ordHit
+        ? '서울 외 지역(' + (site.region || '미상') + ') — ' + ordHit.name + '(' + ordHit.basis + ') 표 기준으로 잠정 계산. 지구단위계획·특례·조례 개정은 해당 지자체 조례 확인 필요.'
+        : '서울 외 지역(' + (site.region || '미상') + ') — 서울 조례 상한 대신 국토계획법 시행령 §84·§85 범위 상한으로 잠정 계산. 해당 시·도 조례 확인 필요.');
+    }
     if (mode === 'weighted') notes.push('복합 용도지역 가중평균 상한은 Plan3 계산치 — R-LAW-01은 용도지역 복수 표기로 STOP(확인 필요)을 냅니다.');
 
     return {
@@ -481,6 +542,18 @@
       trafficVerdict: tv.verdict, sim: sim, gu: gu };
   }
 
+  // 주택건설기준규정 제27조①1 표 구분(가~라목) — 4단계 검산(AreaApp.region parkTierOf)과 같은 구분
+  function parkTierOfSite(site) {
+    var sido = String(site.sido || ''), sgg = String(site.sgg || '');
+    if (!sido && site.address) { var m = /^([가-힣]+(?:특별시|광역시|특별자치시|특별자치도|도))/.exec(String(site.address)); sido = m ? m[1] : ''; }
+    var g = /군$/.test(sgg);
+    if (/^서울/.test(sido)) return { low: 75, high: 65, seoul: true };
+    if (/^(부산|대구|인천|광주|대전|울산|세종)/.test(sido)) return g ? (/^인천/.test(sido) ? { low: 95, high: 75, seoul: false } : { low: 110, high: 85, seoul: false }) : { low: 85, high: 70, seoul: false };
+    if (/^경기/.test(sido)) return g ? { low: 95, high: 75, seoul: false } : { low: 85, high: 70, seoul: false };
+    if (sido) return g ? { low: 110, high: 85, seoul: false } : { low: 95, high: 75, seoul: false };
+    return { low: 75, high: 65, seoul: true };
+  }
+
   // ────────────────────────────────────────────────────────────── 기획안 1개 계산
   function buildPlan(site, caps, arch, cfg) {
     var S = site.siteArea;
@@ -518,12 +591,15 @@
       types = allocateCounts(units, mixes).map(function (t) {
         return { name: '전용 ' + t.excl + '㎡', excl: t.excl, count: t.count, ratio: r3(t.ratio), supply: r2(t.excl / arch.eff), contract: r2(t.excl / arch.eff) };
       });
-      // 공동주택 법정 주차 — 면적기준(서울 75/65㎡당 1대) vs 세대기준(60㎡ 이하 0.7·그 외 1대)
+      // 공동주택 법정 주차 — 면적기준(제27조①1 가~라목: 서울 75/65 · 수도권 시 85/70 …) vs 세대기준(60㎡ 이하 0.7·그 외 1대)
+      // 4단계 검산(Web4.calc parkNeed)·기획(PlanApp)과 같은 식(서울 조례 별표2 제5호 0.5/0.8은 규정 비적용 공동주택용이라 쓰지 않는다).
+      var tierPk = parkTierOfSite(site);
       types.forEach(function (t) {
-        var c1 = t.count * t.excl / (t.excl <= 85 ? 75 : 65);
+        var std = t.excl <= 85 ? tierPk.low : tierPk.high;
+        var c1 = t.count * t.excl / std;
         var c2 = t.count * (t.excl <= 60 ? 0.7 : 1);
         parkLawRaw += Math.max(c1, c2);
-        parkDetail.push({ use: '공동주택', type: t.name, count: t.count, c1: r2(c1), c2: r2(c2), legal: r2(Math.max(c1, c2)) });
+        parkDetail.push({ use: '공동주택', type: t.name, count: t.count, std: std, c1: r2(c1), c2: r2(c2), legal: r2(Math.max(c1, c2)) });
       });
     } else if (arch.key === 'officetel') {
       var unitGrossO = mixes.reduce(function (a, m) { return a + (m.ratio / mixes.reduce(function (s, x) { return s + x.ratio; }, 0)) * (m.excl / arch.eff); }, 0);
@@ -532,11 +608,12 @@
       types = allocateCounts(units, mixes).map(function (t) {
         return { name: '전용 ' + t.excl + '㎡', excl: t.excl, count: t.count, ratio: r3(t.ratio), supply: r2(t.excl / arch.eff), contract: r2(t.excl / arch.eff) };
       });
+      var tierO = parkTierOfSite(site);
       types.forEach(function (t) {
-        var per = t.excl <= 30 ? 0.5 : (t.excl <= 60 ? 0.8 : 1);
-        var legal = t.count * per;
-        parkLawRaw += legal;
-        parkDetail.push({ use: '오피스텔', type: t.name, count: t.count, per: per, legal: r2(legal) });
+        var std = t.excl <= 85 ? tierO.low : tierO.high;
+        var c1 = t.count * t.excl / std;
+        parkLawRaw += c1;
+        parkDetail.push({ use: '오피스텔', type: t.name, count: t.count, std: std, c1: r2(c1), legal: r2(c1) });
       });
     } else { // kic / neighborhood (unitArea 기반 호실수 추정)
       unitsEstimated = true;
@@ -551,16 +628,27 @@
         parkDetail.push({ use: c.name, area: r2(farArea * c.share), basis: c.parkBasis, legal: r2(legal) });
       });
     }
-    // 비주거(주상복합) 주차
+    // 비주거(주상복합) 주차 — 4단계 검산(Web4.calc)과 같은 기준(판매·업무·근생 연면적 ÷ 서울 100㎡ · 그 외 150㎡당 1대)
+    var nonGfaMixed = 0;
     if (arch.key === 'mixed') {
+      var shopStd = site.region === '서울' ? 100 : 150;
       comp.filter(function (c) { return c.kind === 'nonhousing'; }).forEach(function (c) {
-        var a = farArea * c.share, legal = a / c.parkBasis;
-        parkLawRaw += legal;
-        parkDetail.push({ use: c.name, area: r2(a), basis: c.parkBasis, legal: r2(legal) });
+        var a = farArea * c.share;
+        nonGfaMixed += a;
+        parkDetail.push({ use: c.name, area: r2(a), basis: shopStd, legal: r2(a / shopStd) });
       });
     }
 
-    var parkLaw = parkLawRaw > 0 ? Math.ceil(parkLawRaw - 1e-9) : 0;
+    var parkLaw = 0;
+    if (arch.key === 'mixed') {
+      // 주거 몫·비주거 몫을 각각 올림한 뒤 더한다(4단계 검산 parkNeed = parkResTot + parkNon) — 비주거가 없는 단지(0㎡)는 ceil(parkRes)
+      var resTot = parkLawRaw > 0 ? Math.ceil(parkLawRaw - 1e-9) : 0;
+      var shopStd2 = site.region === '서울' ? 100 : 150;
+      var nonTot = nonGfaMixed > 0 ? Math.ceil(Math.round((nonGfaMixed / shopStd2) * 10) / 10 - 1e-9) : 0;
+      parkLaw = resTot + nonTot;
+    } else {
+      parkLaw = parkLawRaw > 0 ? Math.ceil(parkLawRaw - 1e-9) : 0;
+    }
     var parkPlan = parkLaw > 0 ? Math.max(parkLaw, Math.ceil(parkLaw * parkFactor - 1e-9)) : 0;
     var parkGround = groundShare > 0 ? Math.round(parkPlan * groundShare) : 0;
     var parkUnder = parkPlan - parkGround;
@@ -840,6 +928,159 @@
     return out;
   }
 
+  // ────────────────────────────────────────────────────────────── 동별 가배분(표준 주동) — 건축면적·층수·세대수·타입 비율로 동수·동별 층수·세대/면적 배분
+  //   4단계 「동별 개요」·「용도별 면적표(지상/지하)」를 빈칸 없이 채우기 위한 ddongs(동별·층별 자료) 목록을 만든다.
+  //   ddongs 항목: { id, name, use, up, dn, area(기준층 면적), bld(1층 면적=동 건축면적), dnArea(지하 1개층 면적), line(기준층 호 구성), bands(예외 층 구간) }
+  function shortUseName(n) {
+    var s = String(n || '');
+    if (/지식산업센터.*제조형/.test(s)) return '제조';
+    if (/지식산업센터.*업무형/.test(s)) return '업무';
+    if (/지원시설/.test(s)) return '지원';
+    if (/오피스텔/.test(s)) return '오피스텔';
+    if (/업무/.test(s)) return '업무';
+    if (/판매/.test(s)) return '판매';
+    if (/근린생활/.test(s)) return '근생';
+    return s.slice(0, 4) || '동';
+  }
+  function buildDongAllocation(alt) {
+    var p = (alt && alt.plan) ? alt.plan : (alt || {});
+    var archKey = (alt && alt.archKey) || 'apt';
+    var out = { types: [], ddongs: [], summary: { dongCount: 0, resDongCount: 0, floors: [], units: [], notes: [] } };
+    if (!p || !(p.site > 0) || !(p.farArea > 0) || !(p.bld > 0)) return out;
+    var farArea = p.farArea, bld = p.bld, F = Math.max(1, Math.round(p.floors || 1)), BAS = Math.max(0, Math.round(p.basements || 0));
+    var uses = (p.areaByUse || []).filter(function (r) { return r && r.area > 0; });
+    if (!uses.length) return out;
+    var totalUse = uses.reduce(function (a, r) { return a + r.area; }, 0) || farArea;
+    var gfaDown = Math.max(0, p.gfaDown || 0);
+
+    // 타입 이름 — 59A, 84A … (중복이면 2·3 …)
+    var used = {};
+    function typeName(excl) {
+      var base = String(excl).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + 'A';
+      used[base] = (used[base] || 0) + 1;
+      return used[base] > 1 ? base + used[base] : base;
+    }
+    var tList = (p.types || []).map(function (t) { return { name: typeName(t.excl), ex: t.excl, count: t.count || 0 }; });
+    out.types = tList.map(function (t) { return { name: t.name, ex: t.ex }; });
+
+    var housingUnits = p.housingUnits != null ? p.housingUnits : null;
+    var offUnits = p.officetelUnits != null ? p.officetelUnits : null;
+    var dongNo = 101;
+
+    var housingRows = uses.filter(function (r) { return r.kind === 'housing'; });
+    var housingAreaRaw = housingRows.reduce(function (a, r) { return a + r.area; }, 0);
+    var groups = [];
+    if (housingAreaRaw > 0) {
+      groups.push({ name: archKey === 'mixed' ? '주상복합' : '공동주택', use: archKey === 'mixed' ? '주상복합' : '공동주택', areaRaw: housingAreaRaw, typed: true, units: housingUnits, isRes: true, seq: true });
+    }
+    uses.forEach(function (r) {
+      if (r.kind === 'housing') return;
+      var isOff = archKey === 'officetel' && /오피스텔/.test(r.name);
+      groups.push({ name: r.name, use: r.name, short: shortUseName(r.name), areaRaw: r.area, typed: isOff, units: isOff ? offUnits : 0, isRes: false, seq: false });
+    });
+
+    groups.forEach(function (g) {
+      var share = g.areaRaw / totalUse;
+      var footprint = bld * share;
+      if (!(footprint > 0)) return;
+      var D = Math.max(1, Math.min(8, Math.round(footprint / 620)));
+      var plate = footprint / D;
+      var target = g.areaRaw;
+      // 동별 층 면적 배열 — 기본은 모두 plate, 목표 면적에 맞춰 뒤(마지막 동 최상층)부터 깎는다
+      var per = [];
+      for (var d = 0; d < D; d++) { var arr = []; for (var k = 0; k < F; k++) arr.push(plate); per.push(arr); }
+      var total = D * F * plate;
+      var excess = total - target;
+      for (var dd = D - 1; dd >= 0 && excess > 1e-6; dd--) {
+        while (excess > 1e-6 && per[dd].length > 1) {
+          var top = per[dd][per[dd].length - 1];
+          if (excess >= top - 1e-6) { excess -= top; per[dd].pop(); }
+          else { per[dd][per[dd].length - 1] = top - excess; excess = 0; }
+        }
+        if (excess > 1e-6 && per[dd].length === 1) { per[dd][0] = Math.max(0, per[dd][0] - excess); excess = 0; }
+      }
+      // 반올림 오차는 마지막 동 최상층에서 흡수해 합계를 목표 면적과 정확히 맞춘다
+      var sumR = 0;
+      per.forEach(function (a) { a.forEach(function (v) { sumR += r2(v); }); });
+      var resid = r2(target - sumR);
+      if (Math.abs(resid) > 1e-9) {
+        for (var dz = D - 1; dz >= 0; dz--) { var lz = per[dz].length - 1; per[dz][lz] = r2(per[dz][lz] + resid); break; }
+      }
+      // 타입별 세대수를 동 면적 비율로 나눈다(최대잔여법)
+      var caps = per.map(function (arr) { return arr.reduce(function (a, v) { return a + v; }, 0); });
+      var capSum = caps.reduce(function (a, v) { return a + v; }, 0) || 1;
+      var counts = per.map(function () { return {}; });
+      if (g.typed && tList.length) {
+        tList.forEach(function (t) {
+          var c = t.count || 0; if (!c) return;
+          var exact = caps.map(function (cv) { return c * cv / capSum; });
+          var base = exact.map(function (v) { return Math.floor(v + 1e-9); });
+          var rem = c - base.reduce(function (a, v) { return a + v; }, 0);
+          var order = exact.map(function (v, i) { return { i: i, f: v - base[i] }; }).sort(function (a, b) { return b.f - a.f || a.i - b.i; });
+          for (var q = 0; q < rem; q++) base[order[q % order.length].i]++;
+          base.forEach(function (v, i) { if (v) counts[i][t.name] = (counts[i][t.name] || 0) + v; });
+        });
+      }
+      for (var i = 0; i < D; i++) {
+        var arr2 = per[i], fl = arr2.length;
+        var cc = counts[i] || {};
+        var baseLine = [];
+        var remList = [];
+        tList.forEach(function (t) {
+          var n = cc[t.name] || 0, b = Math.floor(n / fl), rem = n - b * fl;
+          for (var x = 0; x < b; x++) baseLine.push(t.name);
+          for (var y = 0; y < rem; y++) remList.push(t.name);
+        });
+        // 나머지 호는 1층부터 차례로 한 호씩 얹는다(층마다 최대 여러 호 가능) → 같은 호 구성이 이어지는 구간을 밴드로 묶는다
+        var floorLine = [];
+        for (var f = 1; f <= fl; f++) floorLine.push(baseLine.slice());
+        remList.forEach(function (nm, q) { floorLine[q % fl].push(nm); });
+        var bands = [];
+        for (var f2 = 1; f2 <= fl; f2++) {
+          var prev = bands.length ? bands[bands.length - 1] : null;
+          // 같은 줄(호 구성)이 이어지고 면적도 같으면 밴드를 합친다
+          var sameAsPrev = prev && prev.to === f2 - 1 && r2(Number(prev.area)) === r2(arr2[f2 - 1]) && prev.line.slice().sort().join('|') === floorLine[f2 - 1].slice().sort().join('|');
+          if (sameAsPrev) prev.to = f2;
+          else bands.push({ id: 'b' + i + '_' + f2, from: f2, to: f2, line: floorLine[f2 - 1], area: r2(arr2[f2 - 1]) });
+        }
+        // 기준(기본) 줄은 가장 흔한 호 구성으로 두어 밴드 수를 줄인다
+        var f1 = arr2[0], topA = arr2[fl - 1];
+        var unitsD = Object.keys(cc).reduce(function (a, k) { return a + cc[k]; }, 0);
+        var dno = dongNo++; var dnm = g.seq ? dno + '동' : (g.short + '동');
+        out.ddongs.push({
+          id: 'p3d' + dno,
+          name: dnm,
+          use: g.use, up: String(fl), dn: String(BAS), core: '', area: String(r2(plate)), dnArea: '', bld: String(r2(f1)),
+          line: baseLine.slice(), bands: bands, fl: {},
+          p3: { group: g.name, units: unitsD }
+        });
+        out.summary.floors.push(fl);
+        out.summary.units.push(unitsD);
+      }
+    });
+    // 이름 중복을 피한다(같은 용도 동이 여러 개일 때 2·3 …)
+    var seenName = {};
+    out.ddongs.forEach(function (d) {
+      if (!d.name || d.name === '동') d.name = '부속동';
+      var base = d.name; seenName[base] = (seenName[base] || 0) + 1;
+      if (seenName[base] > 1) d.name = base + ' ' + seenName[base];
+    });
+    var nt = out.ddongs.length;
+    // 지하층(주차장·기계실)은 주거 동(공동주택·주상복합·오피스텔) 아래에 둔다 — 비주거 동(업무·판매)에 지하를 얹으면
+    // 4단계 주차 검산(비주거 연면적 기준)이 지하 면적까지 주차 대상으로 세어 법정 주차가 어긋난다.
+    var resDongs = out.ddongs.filter(function (d) { return ['공동주택', '주상복합', '오피스텔'].indexOf(d.use) >= 0; });
+    var dnBases = resDongs.length ? resDongs : out.ddongs;
+    var dnEach = (dnBases.length && BAS > 0) ? r2(gfaDown / (dnBases.length * BAS)) : 0;
+    out.ddongs.forEach(function (d) {
+      if (dnBases.indexOf(d) >= 0) { d.dnArea = String(dnEach); d.dn = String(BAS); }
+      else { d.dnArea = '0'; d.dn = '0'; }
+    });
+    out.summary.dongCount = nt;
+    out.summary.resDongCount = out.ddongs.filter(function (d) { return d.use === '공동주택' || d.use === '주상복합'; }).length;
+    if (out.summary.resDongCount) out.summary.notes.push('표준 주동 ' + out.summary.resDongCount + '개동 · 기준층 면적 ' + fmt(Number(out.ddongs[0].area), 1) + '㎡ · 최고 ' + Math.max.apply(null, out.summary.floors) + '층');
+    return out;
+  }
+
   // ────────────────────────────────────────────────────────────── 4단계 개요v1 핸드오프 JSON
   function toOverviewSchema(alt, site, caps) {
     if (alt && alt.overview && !site && !caps) return alt.overview;
@@ -852,7 +1093,13 @@
     var resRatio = alt.archKey === 'mixed' ? r2(housingArea / p.farArea * 100) : null;
     var amenText = (p.amen && p.amen.facilities || [])
       .map(function (f) { return f.name + ' ' + fmt(f.plan, 0) + '㎡'; }).join(' · ');
-    var parkDetailText = p.park.plan + '대 (지상 ' + p.park.ground + '·지하 ' + p.park.under + '·장애인 ' + p.park.disabled + '·전기차 ' + p.park.ev + ')';
+    // 주차 구분별 — 4단계 주차 구분별 목록(일반·장애인·친환경)으로 나눠 합계가 계획 주차와 같아지게 한다
+    var pkGen = p.park.plan - p.park.disabled - p.park.ev;
+    var parkParts = [];
+    if (pkGen > 0) parkParts.push('일반 ' + pkGen);
+    if (p.park.disabled > 0) parkParts.push('장애인 ' + p.park.disabled);
+    if (p.park.ev > 0) parkParts.push('친환경 ' + p.park.ev);
+    var parkDetailText = parkParts.join(' · ') || (p.park.plan + '대');
     var road = site.roadWidth != null ? ('폭 ' + site.roadWidth + 'm') : '현황 도로 폭 미확인 — 확인 필요';
 
     return {
@@ -907,6 +1154,7 @@
       },
       thresholds: alt.thresholds.list.map(function (t) { return { id: t.id, label: t.label, hit: t.hit, detail: t.detail }; }),
       rlaw: { summary: d.summary || null, byRule: d.byRule || {}, track: d.track || null, stops: d.stops, snapshot: alt.rlaw ? alt.rlaw.snapshot : null },
+      dongAlloc: buildDongAllocation(alt),
       notes: (alt.notes || []).slice()
     };
   }
@@ -941,27 +1189,34 @@
     (site.stopFields || []).forEach(function (f) { commonNotes.push('확인 필요(STOP) — ' + (f.label || f.field || f) + (f.reason ? ': ' + f.reason : '')); });
 
     var bcrBase = Math.min(arch.bcrBase, caps.bcr);
-
-    // ── A안: 법정 최대 사업성
-    var planA = buildPlan(site, caps, arch, { farPct: caps.far, bcrPct: bcrBase, comp: arch.compA, typeMix: arch.types.A, groundShare: 0, parkFactor: 1.05 });
-
-    // ── B안: 문턱 최적화(이분탐색 — 시 심의·교통영향평가 회피, 지상주차 40%)
-    function mkB(scale) {
-      return buildPlan(site, caps, arch, { farPct: r2(caps.far * scale), bcrPct: bcrBase, comp: arch.compB, typeMix: arch.types.B, groundShare: 0.4, parkFactor: 1.10 });
+    // 건폐율(동수·동간거리) 차별화 — B안 +2%p(동수·층수 최소화), C안 −2%p(동간거리·일조 여유). 상한과 최소값 안에서만.
+    function bcrWith(delta) {
+      var v = arch.bcrBase + (delta || 0);
+      return Math.max(Math.min(v, caps.bcr), Math.max(8, Math.min(arch.bcrBase, caps.bcr) - 4));
     }
-    var scaleB = 1;
-    if (!passesB(mkB(1), site, caps)) {
-      var lo = 0.05, hi = 1;
-      for (var i = 0; i < 40; i++) {
-        var mid = (lo + hi) / 2;
-        if (passesB(mkB(mid), site, caps)) lo = mid; else hi = mid;
+
+    // ── A안: 법정 최대 사업성 — 용적률 상한 100% · 기준 건폐율 · 소형 타입 중심
+    var planA = buildPlan(site, caps, arch, { farPct: caps.far, bcrPct: bcrWith(0), comp: arch.compA, typeMix: arch.types.A, groundShare: 0, parkFactor: 1.05 });
+
+    // ── B안: 문턱 최적화 — 용적률은 상한을 채우되 시 심의(21층·10만㎡)·교통영향평가 문턱을 넘으면 문턱 직전 최대치(0.01%p 격자)로,
+    //         건폐율 +2%p(동수·층수 최소화), 지상주차 40%
+    function planBAt(farPct) {
+      return buildPlan(site, caps, arch, { farPct: farPct, bcrPct: bcrWith(2), comp: arch.compB, typeMix: arch.types.B, groundShare: 0.4, parkFactor: 1.10 });
+    }
+    var farB = caps.far, bLimited = false;
+    if (!passesB(planBAt(caps.far), site, caps)) {
+      var loI = 0, hiI = Math.round(caps.far * 100);
+      for (var bi = 0; bi < 40 && loI + 1 < hiI; bi++) {
+        var midI = Math.floor((loI + hiI) / 2);
+        if (passesB(planBAt(midI / 100), site, caps)) loI = midI; else hiI = midI;
       }
-      scaleB = lo;
+      farB = loI / 100; bLimited = true;
     }
-    var planB = mkB(scaleB);
+    var scaleB = caps.far ? farB / caps.far : 1;
+    var planB = planBAt(farB);
 
-    // ── C안: 타입·용도 균형
-    var planC = buildPlan(site, caps, arch, { farPct: r2(caps.far * arch.cFarFactor), bcrPct: bcrBase, comp: arch.compC, typeMix: arch.types.C, groundShare: 0, parkFactor: 1.08 });
+    // ── C안: 타입·용도 균형 — 용적률 상한 100% · 건폐율 −2%p · 중대형 혼합
+    var planC = buildPlan(site, caps, arch, { farPct: caps.far, bcrPct: bcrWith(-2), comp: arch.compC, typeMix: arch.types.C, groundShare: 0, parkFactor: 1.08 });
 
     function finish(key, plan) {
       var th = checkThresholds(plan, site, caps);
@@ -975,7 +1230,7 @@
       var dg = digestRLaw(rlaw);
       var notes = [];
       if (th.provisional) notes.push('비서울 — 서울 문턱 기준은 참고용(잠정), 지자체 조례 확인 필요.');
-      if (key === 'B') notes.push('B안 용적률 = 상한 × ' + r3(scaleB) + (scaleB < 1 ? ' (문턱 회피 이분탐색 결과)' : ' (상한 그대로 — 문턱 미저촉)') + ', 지상주차 ' + Math.round(0.4 * 100) + '%.');
+      if (key === 'B') notes.push('B안 용적률 = 상한 ' + caps.far + '% 대비 ' + r3(scaleB) + (bLimited ? ' — 시 심의·교통영향평가 문턱을 넘지 않는 최대치(' + farB + '%)로 맞춤' : ' (상한 그대로 — 문턱 미저촉)') + ', 건폐율 ' + bcrWith(2) + '%, 지상주차 ' + Math.round(0.4 * 100) + '%.');
       var alt = {
         key: key, archKey: arch.key, name: VARIANT_META[key].name, short: VARIANT_META[key].short, concept: VARIANT_META[key].concept,
         plan: plan, thresholds: th, rlaw: rlaw, rlawDigest: dg, notes: notes,
@@ -1087,6 +1342,7 @@
     ARCHES: ARCHES, TH: TH, VARIANT_META: VARIANT_META,
     evaluate: evaluate,
     assessImpacts: assessImpacts,
+    buildDongAllocation: buildDongAllocation,
     normalizeSite: normalizeSite,
     resolveCaps: resolveCaps,
     checkThresholds: checkThresholds,

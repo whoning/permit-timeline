@@ -1,5 +1,5 @@
 /*!
- * review_v2.js — 설계검토기 통합 UI v2.5 (2026-12-20)
+ * review_v2.js — 설계검토기 통합 UI v3.0 (2026-12-20)
  *
  *  · 단일 통합 4단계 위자드: ① 주소·기본조건 → ② 대지·면적 → ③ 타입·비주거·가정값 → ④ 결과
  *  · 예시 필지·지번을 한 번 넣으면 뒤 단계까지 모든 입력이 빈칸 없이 자동으로 채워진다.
@@ -12,9 +12,9 @@
  *  · 주소 조회만으로 주변 학교(200m)·문화재·비행안전·개발제한·정비구역·수변 등 주변 현황을 읽어
  *    교육환경평가·지하안전영향평가·교통/환경/재해영향평가·설치제한구역을 자동 가늠해 표시한다(Plan3Engine.assessImpacts).
  *
- *  ② 계획단계 — 엑셀 파일 업로드 시 자동 실행
- *     RexEngine.analyzeWorkbook() 1차(엑셀 산식·누락·복사 잔재) +
- *     RLawEngine.evaluate()      2차(16규칙·안전 멈춤·학습 카드) 통합 검토 블록을 2단계에 표시.
+ *  ② 계획단계 (v3.0) — 1단계 엑셀·자료 넣기에서 1차 엑셀 산식·수식 오류 요약 + 오류 셀 값 보정,
+ *     2단계 추가 입력은 3탭(규모·대지 / 타입·동층별 / 주차·부대복리), 3단계에서 법령 판정(R-LAW 16규칙),
+ *     4단계에서 보정 전(원본) vs 보정 후 비교 요약과 동별 개요·용도별 면적표(동별 가배분)까지 이어 준다.
  *
  *  엔진 원본(lib/*.js)은 수정하지 않고 public/lib/*.js 를 그대로 window 전역으로 읽는다.
  *  기준일(baseDate)은 기본 2026-12-19 이고 화면에서 바꾸면 R-LAW·Plan3 판정과 조회에 함께 쓰인다.
@@ -61,7 +61,7 @@
   }
 
   /* ── 상태 ─────────────────────────────────────────────────────────── */
-  var V2 = { version: '2.5.0', baseDate: readBaseDate() };
+  var V2 = { version: '3.0.0', baseDate: readBaseDate() };
 
   var P3 = {
     targetUse: 'apt',
@@ -370,7 +370,10 @@
   function stopItemHtml(s, friendly) {
     var items = (s.checkItems && s.checkItems.length) ? s.checkItems : [];
     var head = friendly ? cleanUi(s.ruleTitle || '') : (s.ruleId || '');
-    return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">설계 반영</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || '') + '</span></div>' +
+    var badge = friendly
+      ? '<span class="v2-b st-stop">설계 반영</span>'
+      : '<span class="v2-b st-stop">설계 반영</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || '') + '</span>';
+    return '<li class="v2-stop"><div class="v2-stop-h">' + badge + '</div>' +
       '<div class="v2-stop-r"><b>' + esc(head) + '</b> ' + esc(cleanUi(s.reason || '')) + '</div>' +
       (items.length ? '<div class="v2-stop-c">확인할 항목: ' + items.map(function (x, i) { return '<span>' + (i + 1) + '. ' + esc(cleanUi(x)) + '</span>'; }).join(' ') + '</div>' : '') + '</li>';
   }
@@ -1022,6 +1025,56 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 #planRoot .v2-sheetmodal-body .plov{background:transparent;margin:0 auto;padding:0}
 #planRoot .v2-sheetmodal-body .plfit{box-shadow:0 8px 26px rgba(20,20,19,.14),0 0 0 1px rgba(20,20,19,.1)}
 #planRoot .v2-sheetempty{margin:0;padding:24px 4px;text-align:center;font-size:13px;color:var(--sw-mut,#4A4842)}
+/* ── v3.0 계획단계: 1단계 오류 보정 · 3단계 법령 판정 · 4단계 보정 비교 · 2단계 3탭 ── */
+.v2-er{padding-top:2px}
+.v2-er1{margin:12px 0 4px}
+.v2-er .v2-erh h3{display:flex;align-items:baseline;gap:8px}
+.v2-er .v2-erh h3 small{font-weight:400;color:var(--sw-mut);font-size:11px;font-family:var(--f-mono)}
+.v2-okmsg{margin:8px 0 0;padding:8px 11px;border:1px solid var(--sw-hair);background:#fff;font-size:12px;color:var(--sw-ink)}
+.v2-fixbox{margin:10px 0 0;border:1px solid var(--warn);background:#FFF8F4;padding:10px 12px}
+.v2-fixh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0 0 8px}
+.v2-fixh b{font-size:12.5px;color:var(--warn)}
+.v2-fixh span{font-size:11.5px;color:var(--sw-mut)}
+table.v2-fixtbl{width:100%;border-collapse:collapse;font-size:11.5px;background:#fff;border:1px solid var(--ap-line,rgba(20,20,19,.12))}
+table.v2-fixtbl th,table.v2-fixtbl td{padding:6px 8px;border-bottom:1px solid var(--ap-line,rgba(20,20,19,.08));text-align:left;vertical-align:middle}
+table.v2-fixtbl th{font-weight:600;color:var(--sw-mut);font-size:11px;white-space:nowrap}
+table.v2-fixtbl td.mono{font-family:var(--f-mono);font-size:11px;white-space:nowrap}
+table.v2-fixtbl td.s{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.v2-fixtbl td.err{color:var(--warn);font-family:var(--f-mono);font-weight:700;white-space:nowrap}
+input.v2-fixin{width:110px;min-height:28px;padding:3px 8px;border:1px solid var(--sw-hair);border-radius:6px;font-size:12px;font-weight:600;background:#fff;color:var(--sw-ink)}
+input.v2-fixin:focus{outline:1.5px solid var(--sw-acc);outline-offset:0}
+.v2-fixact{display:flex;gap:8px;align-items:center;margin:10px 0 0}
+.v2-badbox{margin:8px 0 0;font-size:11.5px}
+.v2-badbox>summary{cursor:pointer;font-weight:600;color:var(--sw-ink)}
+.v2-badlist{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;color:var(--sw-ink)}
+.v2-badlist li{line-height:1.45}
+.v2-fixstrip{margin:8px 0 0}
+.v2-fixcard{border:1px solid var(--ap-line,rgba(20,20,19,.14));border-radius:12px;background:#fff;padding:10px 12px}
+.v2-fixcard-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 6px}
+.v2-fixcard-h b{font-size:12.5px;font-weight:700}
+.v2-fixedit{font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--sw-ink);color:#fff}
+.v2-fixedit.none{border:1px solid var(--ap-line,rgba(20,20,19,.18));background:#fff;color:var(--sw-mut);font-weight:600}
+.v2-fixrows{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:12px}
+.v2-fixl{color:var(--sw-mut);margin-right:2px}
+.v2-fixl + .v2-fixl{margin-left:14px}
+.v2-fixnum{font-weight:700;font-family:var(--f-mono)}
+.v2-fixold{font-family:var(--f-mono);color:var(--sw-mut);text-decoration:line-through}
+.v2-fixarr{color:var(--sw-mut)}
+.v2-fixnew{font-family:var(--f-mono);font-weight:800;color:var(--sw-acc)}
+#vInput .w2tabpane{display:block}
+#vInput .w2tabpane[hidden]{display:none}
+#vInput .w2subh{font-size:12.5px;font-weight:700;margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--ap-line,rgba(20,20,19,.1));color:var(--sw-ink)}
+#vInput .w2tabpane>.w2pane[data-w2body]{margin-top:2px}
+#vInput .w2tabpane>.w2pane[data-w2body] .w2tabs{display:none}
+#engReview{margin:6px 0 10px;border:1px solid var(--sw-ink);background:var(--rv-paper);padding:12px 14px 10px}
+
+.v2-draw{display:flex;flex-direction:column;gap:6px;margin:8px 0 0}
+.v2-drawrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 11px;border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:10px;background:#fff;font-size:12px}
+.v2-drawrow b{font-size:12.5px;font-weight:700;min-width:110px}
+.v2-drawv{font-family:var(--f-mono);font-weight:700}
+.v2-drawl{color:var(--sw-mut)}
+.v2-drawn{color:var(--sw-mut);font-size:11.5px}
+
 `;
 
   function injectCss() {
@@ -1598,6 +1651,9 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 
   function cleanUi(s) {
     return String(s == null ? '' : s)
+      .replace(/\[(?:입지·도면 확인|지자체 조례 확인|절차·실사 확인|고시·공동부령 확인|해석·유권 확인|법령 확인|도면 확인)\]/g, '')
+      .replace(/\s*축\s*\d+\b/g, '')
+      .replace(/\[상태\]\s*\[축·태그\]\s*\[사유\]\s*\[확인할 항목\]/g, '')
       .replace(/안전\s*멈춤/g, '설계 반영')
       .replace(/확인\s*필요\s*\(\s*STOP\s*\)/g, '설계 단계 확인')
       .replace(/확인\s*필요/g, '확인')
@@ -2381,6 +2437,19 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       return { id: 'p3-' + key + '-' + i, name: nm, ex: t.excl, count: t.count, supply: t.supply, contract: t.contract, ratioPct: t.ratioPct };
     });
     p.web4 = { dtypes: types, ddongs: [], rent: {}, review: {}, nonres: [], custom: [], add: [] };
+    // v3.0: 기획 3안 동별 가배분(표준 주동) → 4단계 「동별 개요」·「용도별 면적표(지상/지하)」까지 빈칸 없이 채운다
+    var da = ov.dongAlloc || null;
+    if (!da && P3E.buildDongAllocation) { try { da = P3E.buildDongAllocation(alt); } catch (e) { da = null; } }
+    if (da && da.ddongs && da.ddongs.length) {
+      var dtypes = (da.types && da.types.length)
+        ? da.types.map(function (t, i) { return { id: 'p3-ty-' + key + '-' + i, name: t.name, ex: t.ex }; })
+        : types.map(function (t) { return { id: t.id, name: t.name, ex: t.ex }; });
+      p.web4 = {
+        dtypes: dtypes,
+        ddongs: JSON.parse(JSON.stringify(da.ddongs)),
+        rent: {}, review: {}, nonres: da.nonres || [], custom: [], add: []
+      };
+    }
     p.p3 = { key: key, name: alt.name, baseDate: V2.baseDate, overview: ov };
     p.updatedAt = Date.now();
     (typeof S !== 'undefined' && S.projects ? S.projects : []).push(p);
@@ -2391,7 +2460,12 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     try { openProject(p); } catch (e) {}
     try { if (typeof S !== 'undefined') S.maxStep = Math.max(S.maxStep || 1, 4); goStep(4); } catch (e) {}
     try { renderP3Note(p); } catch (e) {}
-    toast2(key + '안 개요를 4단계에 채웠습니다 — 엑셀(.xlsx) 내보내기 가능 (동별·층별은 비어 있음)');
+    var dn = p.web4 && p.web4.ddongs ? p.web4.ddongs.length : 0;
+    if (dn) {
+      // 동별 가배분을 개요 모델에 반영(Web4.render → hydrateDongs 가 다시 넣기도 한다)
+      try { if (window.Web4 && Web4.render) Web4.render(); } catch (e) {}
+    }
+    toast2(key + '안 개요를 4단계에 채웠습니다 — ' + (dn ? '표준 주동 ' + dn + '개동(동별 개요·용도별 면적표 포함) · ' : '') + '엑셀(.xlsx) 내보내기 가능');
     return true;
   }
 
@@ -2407,14 +2481,25 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     if (p && p.p3) {
       note.hidden = false;
       note.innerHTML = '<span class="v2-k">기획 3안 핸드오프</span> <b>' + esc(p.p3.name || (p.p3.key + '안')) + '</b> · 기준일 ' + esc(p.p3.baseDate || '') +
-        ' — alt.overview 값을 4단계 사업 조건·설계 개요에 채웠습니다. 동별·층별(타입별 층 배분·용도별 면적표)은 기획값에 없는 항목이라 비어 있습니다(2단계 추가 입력 > 동별·층별에서 입력).';
+        ' — alt.overview 값과 표준 주동 ' + ((p.web4 && p.web4.ddongs) ? p.web4.ddongs.length : 0) + '개동(동별 개요·용도별 면적표 포함)을 4단계 사업 조건·설계 개요에 채웠습니다.';
     } else { note.hidden = true; note.innerHTML = ''; }
+    try { renderFixStrip(); } catch (e) {}
   }
 
-/* ── ② 계획단계 엑셀 통합 검토 ───────────────────────────────────── */
+/* ── ② 계획단계 엑셀 검토 — ① 1차 엑셀 검산(수식 오류 요약·보정) / ③ 법령 판정 (v3.0) ───────── */
+  function exCur() {
+    return EX.files.filter(function (f) { return f.name === EX.cur; })[0] || EX.files[EX.files.length - 1] || null;
+  }
+  function exFileTabs(cur) {
+    if (EX.files.length <= 1) return '';
+    return '<div class="v2-erfiles">' + EX.files.map(function (f) {
+      return '<button type="button" data-erfile="' + esc(f.name) + '" aria-selected="' + (f.name === cur.name) + '">' + esc(f.name) + '</button>';
+    }).join('') + '</div>';
+  }
+
   function runExcelReview(files) {
     (files || []).forEach(function (f) {
-      var ent = { name: f.name, status: 'reading', rex: null, rlaw: null, error: '' };
+      var ent = { name: f.name, status: 'reading', rex: null, rlaw: null, wb: null, edits: {}, undo: {}, before: null, error: '' };
       EX.files = EX.files.filter(function (x) { return x.name !== f.name; });
       EX.files.push(ent);
       EX.cur = f.name;
@@ -2423,9 +2508,17 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
         try {
           var buf = await f.arrayBuffer();
           var wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellFormula: true, cellStyles: true, cellNF: true });
+          ent.wb = wb;
           var rex = REX.analyzeWorkbook(wb, { fileName: f.name });
           ent.rex = rex;
           ent.rlaw = (rex && rex.ok) ? RLAW.evaluate(rex, { baseDate: V2.baseDate }) : null;
+          ent.before = {
+            errors: ((rex && rex.errors) || []).length,
+            fail: (rex && rex.summary && rex.summary.fail) || 0,
+            need: (rex && rex.summary && rex.summary.need) || 0,
+            pass: (rex && rex.summary && rex.summary.pass) || 0,
+            rlaw: ent.rlaw && ent.rlaw.summary ? { pass: ent.rlaw.summary.pass || 0, fail: ent.rlaw.summary.fail || 0, stop: ent.rlaw.summary.stop || 0, na: ent.rlaw.summary.na || 0 } : null
+          };
           ent.status = 'done';
         } catch (e) { ent.status = 'error'; ent.error = String((e && e.message) || e); }
         renderExcelReview();
@@ -2433,42 +2526,231 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     });
   }
 
+  /* ── 1단계: 엑셀 산식·수식 오류 요약 + 오류 셀 값 보정 ───────────────── */
+  function w1ReviewHtml(cur) {
+    if (!cur) return '';
+    var head = '<div class="v2-erh"><div><div class="v2-kick"><span class="dot"></span>계획단계 · 1단계 엑셀 검산</div>' +
+      '<h3>엑셀 산식·수식 오류 요약</h3></div></div>' + exFileTabs(cur);
+    if (cur.status === 'reading') return head + '<div class="v2-loading">『' + esc(cur.name) + '』 — 엑셀 산식·수식 검산 중…</div>';
+    if (cur.status === 'error') return head + '<p class="v2-err">분석 실패: ' + esc(cur.error) + '</p>';
+    if (!cur.rex || !cur.rex.ok) return head + '<p class="v2-err">' + esc((cur.rex && cur.rex.error) || '엑셀을 읽지 못했습니다.') + '</p>';
+    var s = cur.rex.summary || {};
+    var errs = cur.rex.errors || [];
+    var edited = Object.keys(cur.edits).length;
+    var sum = '<div class="v2-sumline"><span class="v2-stat st-fail"><b>' + (s.fail || 0) + '</b> 불일치</span>' +
+      '<span class="v2-stat st-stop"><b>' + (s.need || 0) + '</b> 확인 항목</span>' +
+      '<span class="v2-stat st-pass"><b>' + (s.pass || 0) + '</b> 적합</span>' +
+      '<span class="v2-stat' + (errs.length ? ' st-fail' : ' st-pass') + '"><b>' + errs.length + '</b> 수식 오류 칸</span>' +
+      (edited ? '<span class="v2-meta">보정 ' + edited + '칸 반영</span>' : '') +
+      (cur.before ? '<span class="v2-meta">최초 오류 ' + cur.before.errors + '칸 · 불일치 ' + cur.before.fail + '건</span>' : '') + '</div>';
+    var fix;
+    if (errs.length) {
+      fix = '<div class="v2-fixbox"><div class="v2-fixh"><b>수식 오류 셀 값 보정</b><span>오류값(#REF!·#DIV/0! 등)이 있는 셀에 올바른 값을 넣고 「반영」을 누르면 다시 검산합니다.</span></div>' +
+        '<table class="v2-fixtbl"><thead><tr><th>시트</th><th>셀</th><th>항목</th><th>오류값</th><th>보정값</th><th></th></tr></thead><tbody>' +
+        errs.slice(0, 40).map(function (e) {
+          var key = e.sheet + '!' + e.cell, cv = cur.edits[key] != null ? cur.edits[key] : '';
+          return '<tr><td class="s">' + esc(e.sheet) + '</td><td class="mono">' + esc(e.cell) + '</td><td>' + esc(e.item || '') + '</td><td class="err">' + esc(e.err) + '</td>' +
+            '<td><input type="text" class="v2-fixin" data-fixsheet="' + esc(e.sheet) + '" data-fixcell="' + esc(e.cell) + '" value="' + esc(cv) + '" placeholder="보정값" aria-label="' + esc(e.cell) + ' 보정값"></td>' +
+            '<td><button type="button" class="btn sm" data-fixapply="' + esc(key) + '">반영</button></td></tr>';
+        }).join('') + '</tbody></table>' +
+        (errs.length > 40 ? '<p class="v2-none">… 외 ' + (errs.length - 40) + '칸</p>' : '') +
+        '<div class="v2-fixact"><button type="button" class="btn pri sm" id="w1FixAll">입력한 값 모두 반영</button>' + (edited ? '<button type="button" class="btn sm" id="w1FixReset">보정 되돌리기</button>' : '') + '</div></div>';
+    } else {
+      fix = '<p class="v2-okmsg">수식 오류값(#REF! · #DIV/0! 등) 없음' + (edited ? ' — 입력한 보정값을 반영해 다시 검산했습니다.' : '.') + '</p>';
+    }
+    var bad = (cur.rex.checks || []).filter(function (c) { return c.status === '불일치'; });
+    var badHtml = bad.length ? '<details class="v2-badbox"><summary>불일치 항목 ' + bad.length + '건 — 산식·합계 어긋남</summary><ul class="v2-badlist">' +
+      bad.slice(0, 12).map(function (c) { return '<li><b>' + esc(c.title || '') + '</b> — ' + esc(String(c.message || '').slice(0, 140)) + '</li>'; }).join('') +
+      (bad.length > 12 ? '<li>… 외 ' + (bad.length - 12) + '건</li>' : '') + '</ul></details>' : '';
+    return head + sum + fix + badHtml;
+  }
+
+  /* ── 3단계: 법령 판정 (적합 / 불일치 / 설계 반영 / 해당 없음 — 실무 한국어) ───────── */
+  function rlawBlockFriendly(l) {
+    if (!l) return '';
+    var s = l.summary || {};
+    var html = '<div class="v2-sumline"><span class="v2-stat"><b>' + (s.total || 16) + '</b> 규칙</span>' +
+      '<span class="v2-stat st-pass"><b>' + (s.pass || 0) + '</b> 적합</span><span class="v2-stat st-fail"><b>' + (s.fail || 0) + '</b> 불일치</span>' +
+      '<span class="v2-stat st-stop"><b>' + (s.stop || 0) + '</b> 설계 반영</span><span class="v2-stat st-na"><b>' + (s.na || 0) + '</b> 해당 없음</span></div>';
+    if (l.stops && l.stops.length) {
+      html += '<div class="v2-sub"><h5>설계 단계에서 확인할 항목</h5><ul class="v2-stoplist">' + l.stops.map(function (st) { return stopItemHtml(st, true); }).join('') + '</ul></div>';
+    }
+    html += '<div class="v2-rules">' + (l.rules || []).map(function (r) { return ruleHtml(r, true); }).join('') + '</div>';
+    return html;
+  }
+
+  function engReviewHtml(cur) {
+    if (!cur) return '';
+    var head = '<div class="v2-erh"><div><div class="v2-kick"><span class="dot"></span>계획단계 · 3단계 법령 판정</div>' +
+      '<h3>법령 판정<small>' + esc(cur.name) + '</small></h3></div>' +
+      '<div class="v2-ertools"><label class="v2-bd">기준일 <input type="date" id="erBase" value="' + esc(V2.baseDate) + '"></label></div></div>' + exFileTabs(cur);
+    if (cur.status === 'reading') return head + '<div class="v2-loading">『' + esc(cur.name) + '』 — 엑셀 검산 → 법령 판정 실행 중…</div>';
+    if (cur.status === 'error') return head + '<p class="v2-err">분석 실패: ' + esc(cur.error) + '</p>';
+    if (!cur.rex || !cur.rex.ok) return head + '<p class="v2-err">' + esc((cur.rex && cur.rex.error) || '엑셀을 읽지 못했습니다.') + '</p>';
+    if (!cur.rlaw) return head + '<p class="v2-err">법령 판정을 만들지 못했습니다.</p>';
+    return head + rlawBlockFriendly(cur.rlaw);
+  }
+
+  /* ── 4단계: 엑셀 보정 전(원본) vs 보정 후 비교 요약 ──────────────────── */
+  function fixStripHtml() {
+    var done = EX.files.filter(function (f) { return f.status === 'done' && f.rex && f.rex.ok; });
+    if (!done.length) return '';
+    return '<div class="v2-fixstrip">' + done.map(function (f) {
+      var s = f.rex.summary || {}, b = f.before || {};
+      var ed = Object.keys(f.edits).length;
+      var errNow = (f.rex.errors || []).length, err0 = b.errors != null ? b.errors : errNow;
+      var failNow = s.fail || 0, fail0 = b.fail != null ? b.fail : failNow;
+      var chg = function (a, c, unit) {
+        if (a === c) return '<span class="v2-fixnum">' + c + unit + '</span>';
+        return '<span class="v2-fixold">' + a + unit + '</span><span class="v2-fixarr">→</span><span class="v2-fixnew">' + c + unit + '</span>';
+      };
+      return '<div class="v2-fixcard"><div class="v2-fixcard-h"><span class="v2-k">엑셀 보정 전 → 보정 후</span><b>' + esc(f.name) + '</b>' +
+        (ed ? '<span class="v2-fixedit">보정 ' + ed + '칸</span>' : '<span class="v2-fixedit none">보정 없음</span>') + '</div>' +
+        '<div class="v2-fixrows"><span class="v2-fixl">수식 오류</span>' + chg(err0, errNow, '칸') +
+        '<span class="v2-fixl">불일치</span>' + chg(fail0, failNow, '건') +
+        '<span class="v2-fixl">확인 항목</span>' + chg(b.need != null ? b.need : (s.need || 0), s.need || 0, '건') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function renderFixStrip() {
+    var pane = document.getElementById('w4paneOverview'); if (!pane) return;
+    var note = document.getElementById('p3Note');
+    var box = document.getElementById('exFixStrip');
+    var html = fixStripHtml();
+    if (!html) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'exFixStrip'; if (note && note.nextSibling) pane.insertBefore(box, note.nextSibling); else pane.insertBefore(box, pane.firstChild); }
+    box.innerHTML = html;
+  }
+
+  /* ── 오류 셀 값 보정 — 워크북 값을 바꾸고 다시 검산한다 ───────────────── */
+  function applyFix(sheet, cell, raw) {
+    var cur = exCur(); if (!cur || !cur.wb) return false;
+    var val = String(raw == null ? '' : raw).trim();
+    if (val === '') { toast2('보정값을 입력하세요'); return false; }
+    var ws = cur.wb.Sheets[sheet]; if (!ws) { toast2('시트를 찾지 못했습니다: ' + sheet); return false; }
+    var key = sheet + '!' + cell;
+    var c0 = ws[cell];
+    if (!cur.undo[key]) cur.undo[key] = c0 ? { v: c0.v, t: c0.t, f: c0.f, w: c0.w } : null;
+    var cellObj = ws[cell] || (ws[cell] = {});
+    var numStr = val.replace(/,/g, '');
+    if (/^[-+]?\d+(\.\d+)?$/.test(numStr)) { cellObj.v = Number(numStr); cellObj.t = 'n'; }
+    else { cellObj.v = val; cellObj.t = 's'; }
+    cellObj.f = undefined; cellObj.w = undefined;
+    cur.edits[key] = val;
+    try {
+      var rex = REX.analyzeWorkbook(cur.wb, { fileName: cur.name });
+      cur.rex = rex;
+      cur.rlaw = (rex && rex.ok) ? RLAW.evaluate(rex, { baseDate: V2.baseDate }) : null;
+    } catch (e) { toast2('다시 검산하지 못했습니다: ' + ((e && e.message) || e)); return false; }
+    renderExcelReview();
+    toast2(cell + ' 보정값을 반영해 다시 검산했습니다');
+    return true;
+  }
+  function resetFixes() {
+    var cur = exCur(); if (!cur || !cur.wb) return;
+    Object.keys(cur.undo || {}).forEach(function (key) {
+      var p = key.split('!'), sheet = p[0], cell = p[1], ws = cur.wb.Sheets[sheet]; if (!ws) return;
+      var o = cur.undo[key];
+      if (o == null) delete ws[cell]; else ws[cell] = Object.assign({}, o);
+    });
+    cur.undo = {}; cur.edits = {};
+    try {
+      var rex = REX.analyzeWorkbook(cur.wb, { fileName: cur.name });
+      cur.rex = rex;
+      cur.rlaw = (rex && rex.ok) ? RLAW.evaluate(rex, { baseDate: V2.baseDate }) : null;
+    } catch (e) {}
+    renderExcelReview();
+    toast2('보정을 되돌렸습니다');
+  }
+
+  /* ── 3단계: 도면 수치 확인 (전면도로 폭·정북 이격·방화구획 — 2단계 「규모·대지 > 도면 수치」 입력값) ── */
+  function drawNum(v) {
+    if (v === '' || v == null) return null;
+    var n = Number(String(v).replace(/,/g, ''));
+    return isFinite(n) ? n : null;
+  }
+  function drawReviewHtml() {
+    var i = null; try { i = (typeof S !== 'undefined' && S.cur) ? S.cur.input : null; } catch (e) { i = null; }
+    if (!i) return '';
+    var road = drawNum(i.drawRoad), north = drawNum(i.drawNorth), fire = drawNum(i.drawFire);
+    if (road == null && north == null && fire == null) return '';
+    var h = drawNum(i.height);
+    var rows = [];
+    if (road != null) {
+      var okR = road >= 4;
+      rows.push({ name: '전면도로 폭', val: nf(road, 1) + 'm', legal: '4m 이상', ok: okR, note: okR ? '건축법 §44 도로 요건(폭 4m 이상) 충족' : '4m 미만 — 건축선·도로(지정도로) 확인 필요' });
+    }
+    if (north != null) {
+      var legalN = h ? Math.round(h * 0.5 * 10) / 10 : null;
+      var okN = legalN != null ? north >= legalN : null;
+      rows.push({ name: '정북 이격거리', val: nf(north, 1) + 'm', legal: legalN != null ? '높이 ' + nf(h, 1) + 'm × 1/2 = ' + nf(legalN, 1) + 'm 이상' : '최고높이 입력 후 판정', ok: okN, note: okN == null ? '최고높이를 넣으면 일조권 사선제한을 판정합니다' : (okN ? '일조권 사선제한(건축법 §61·영 §86) 충족' : '이격 부족 — 높이 조정 또는 이격 확보 필요') });
+    }
+    if (fire != null) {
+      var okF = fire <= 1000 + 1e-6;
+      rows.push({ name: '방화구획 최대 면적', val: nf(fire, 1) + '㎡', legal: '1,000㎡ 이하(내화구조)', ok: okF, note: okF ? '방화구획 기준(건축법 시행령 §40) 충족' : '1,000㎡ 초과 — 스프링클러 등 완화 사유 확인' });
+    }
+    var nOk = rows.filter(function (r) { return r.ok === true; }).length, nBad = rows.filter(function (r) { return r.ok === false; }).length;
+    return '<div class="v2-erh"><div><div class="v2-kick"><span class="dot"></span>계획단계 · 3단계 도면 수치</div><h3>도면 수치 확인</h3></div>' +
+      '<div class="v2-ertools"><span class="v2-meta">적합 ' + nOk + ' · 불일치 ' + nBad + '</span></div></div>' +
+      '<div class="v2-draw">' + rows.map(function (r) {
+        var st = r.ok === true ? '<span class="v2-b st-pass">적합</span>' : (r.ok === false ? '<span class="v2-b st-fail">불일치</span>' : '<span class="v2-b st-stop">설계 반영</span>');
+        return '<div class="v2-drawrow"><b>' + esc(r.name) + '</b>' + st + '<span class="v2-drawv">입력 ' + esc(r.val) + '</span><span class="v2-drawl">기준 ' + esc(r.legal) + '</span><span class="v2-drawn">' + esc(r.note) + '</span></div>';
+      }).join('') + '</div>';
+  }
+  function renderDrawReview() {
+    var el = document.getElementById('drawReview'); if (!el) return;
+    var html = drawReviewHtml();
+    if (!html) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false; el.innerHTML = html;
+  }
+
   function renderExcelReview() {
-    var el = document.getElementById('engReview'); if (!el) return;
-    if (!EX.files.length) { el.hidden = true; el.innerHTML = ''; return; }
-    el.hidden = false;
-    var cur = EX.files.filter(function (f) { return f.name === EX.cur; })[0] || EX.files[EX.files.length - 1];
-    if (!cur) { el.hidden = true; return; }
-    EX.cur = cur.name;
-    var head = '<div class="v2-erh"><div><div class="v2-kick"><span class="dot"></span>계획단계 · 통합 검토 — R-EX 1차 엑셀 검산 + R-LAW 2차 법령 판정</div>' +
-      '<h3>엑셀 통합 검토<small>R-EX v' + esc(REX.VERSION) + ' · R-LAW v' + esc(RLAW.VERSION) + ' · Plan3 v' + esc(P3E.VERSION) + '</small></h3></div>' +
-      '<div class="v2-ertools"><label class="v2-bd">기준일 <input type="date" id="erBase" value="' + esc(V2.baseDate) + '"></label>' +
-      '<button type="button" class="btn sm pri" id="erGo4">→ 4단계 개요·내보내기</button></div></div>';
-    var files = EX.files.length > 1 ? '<div class="v2-erfiles">' + EX.files.map(function (f) {
-      return '<button type="button" data-erfile="' + esc(f.name) + '" aria-selected="' + (f.name === cur.name) + '">' + esc(f.name) + '</button>';
-    }).join('') + '</div>' : '';
-    var tabs = '<div class="v2-tabs" role="tablist"><button type="button" data-ertab="rex" aria-selected="' + (EX.tab === 'rex') + '">1차 R-EX 엑셀 검산' + (cur.rex && cur.rex.summary ? ' <small style="font-family:var(--f-mono)">' + (cur.rex.summary.fail || 0) + '불일치 · ' + (cur.rex.summary.need || 0) + '확인</small>' : '') + '</button>' +
-      '<button type="button" data-ertab="rlaw" aria-selected="' + (EX.tab === 'rlaw') + '">2차 R-LAW 16규칙' + (cur.rlaw && cur.rlaw.summary ? ' <small style="font-family:var(--f-mono)">' + (cur.rlaw.summary.pass || 0) + 'P · ' + (cur.rlaw.summary.fail || 0) + 'F · ' + (cur.rlaw.summary.stop || 0) + 'S</small>' : '') + '</button>' +
-      '<button type="button" data-ertab="cards" aria-selected="' + (EX.tab === 'cards') + '">학습 카드' + (cur.rlaw && cur.rlaw.cards ? ' ' + cur.rlaw.cards.length : '') + '</button>' +
-      '<span class="v2-tabsp"></span><span class="v2-meta" style="margin-right:6px">' + esc(cur.name) + '</span></div>';
-    var body = '';
-    if (cur.status === 'reading') body = '<div class="v2-loading">『' + esc(cur.name) + '』 — R-EX 1차 검산 → R-LAW 2차 판정 실행 중…</div>';
-    else if (cur.status === 'error') body = '<p class="v2-err">분석 실패: ' + esc(cur.error) + '</p>';
-    else if (!cur.rex || !cur.rex.ok) body = '<p class="v2-err">R-EX 분석 실패: ' + esc((cur.rex && cur.rex.error) || '알 수 없는 오류') + '</p>';
-    else if (EX.tab === 'rlaw') body = cur.rlaw ? rlawBlock(cur.rlaw) : '<p class="v2-err">R-LAW 판정을 만들지 못했습니다.</p>';
-    else if (EX.tab === 'cards') body = cur.rlaw ? cardsHtml(cur.rlaw) : '<p class="v2-none">학습 카드가 없습니다.</p>';
-    else body = rexBlock(cur.rex);
-    el.innerHTML = head + files + tabs + '<div class="v2-erbody" data-tab="' + esc(EX.tab) + '">' + body + '</div>';
+    var w1 = document.getElementById('w1Review');
+    var e3 = document.getElementById('engReview');
+    var cur = exCur();
+    if (!EX.files.length || !cur) {
+      if (w1) { w1.hidden = true; w1.innerHTML = ''; }
+      if (e3) { e3.hidden = true; e3.innerHTML = ''; }
+      renderFixStrip(); renderDrawReview();
+      return;
+    }
+    if (w1) { w1.hidden = false; w1.innerHTML = w1ReviewHtml(cur); }
+    if (e3) { e3.hidden = false; e3.innerHTML = engReviewHtml(cur); }
+    renderFixStrip(); renderDrawReview();
   }
 
   /* ── 화면 전환 · 이벤트 ──────────────────────────────────────────── */
   function wireExcelReview() {
-    var el = document.getElementById('engReview'); if (!el) return;
+    var w1 = document.getElementById('w1Review');
+    if (w1) {
+      w1.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
+        if (b.dataset.erfile) { EX.cur = b.dataset.erfile; renderExcelReview(); return; }
+        if (b.dataset.fixapply) {
+          var key = b.dataset.fixapply, p = key.split('!');
+          var inp = w1.querySelector('input.v2-fixin[data-fixsheet="' + (window.CSS && CSS.escape ? CSS.escape(p[0]) : p[0]).replace(/"/g, '\\"') + '"][data-fixcell="' + p[1] + '"]');
+          applyFix(p[0], p[1], inp ? inp.value : '');
+          return;
+        }
+        if (b.id === 'w1FixAll') {
+          var ins = $$('input.v2-fixin', w1).filter(function (el) { return String(el.value || '').trim() !== ''; });
+          if (!ins.length) { toast2('보정할 값을 입력하세요'); return; }
+          ins.forEach(function (el) { applyFix(el.dataset.fixsheet, el.dataset.fixcell, el.value); });
+          return;
+        }
+        if (b.id === 'w1FixReset') { resetFixes(); return; }
+      });
+      w1.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('v2-fixin')) {
+          e.preventDefault();
+          applyFix(e.target.dataset.fixsheet, e.target.dataset.fixcell, e.target.value);
+        }
+      });
+    }
+    var el = document.getElementById('engReview');
+    if (!el) return;
     el.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
       if (b.dataset.erfile) { EX.cur = b.dataset.erfile; renderExcelReview(); return; }
-      if (b.dataset.ertab) { EX.tab = b.dataset.ertab; renderExcelReview(); return; }
-      if (b.id === 'erGo4') { try { goStep(4); } catch (er) {} return; }
     });
     el.addEventListener('change', function (e) {
       if (e.target && e.target.id === 'erBase') setBaseDate(e.target.value);
@@ -2500,12 +2782,25 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 
   /* ── DOM 만들기 ─────────────────────────────────────────────────── */
   function buildDom() {
-    var w2 = document.querySelector('#step2 .w2');
-    if (w2 && !document.getElementById('engReview')) {
+    var s1 = document.querySelector('#step1 .w1');
+    if (s1 && !document.getElementById('w1Review')) {
+      var r1 = document.createElement('section');
+      r1.id = 'w1Review'; r1.className = 'v2-er v2-er1'; r1.hidden = true; r1.setAttribute('aria-live', 'polite');
+      var act = s1.querySelector('.w1act');
+      if (act) s1.insertBefore(r1, act); else s1.appendChild(r1);
+    }
+    var s3 = document.getElementById('step3');
+    if (s3 && !document.getElementById('engReview')) {
       var er = document.createElement('section');
-      er.id = 'engReview'; er.className = 'v2-er'; er.hidden = true; er.setAttribute('aria-live', 'polite');
-      var head = w2.querySelector('.w2head');
-      if (head && head.nextSibling) w2.insertBefore(er, head.nextSibling); else w2.insertBefore(er, w2.firstChild);
+      er.id = 'engReview'; er.className = 'v2-er v2-er3'; er.hidden = true; er.setAttribute('aria-live', 'polite');
+      var vv = s3.querySelector('#vVerdict');
+      if (vv) s3.insertBefore(er, vv); else s3.appendChild(er);
+    }
+    if (s3 && !document.getElementById('drawReview')) {
+      var dr = document.createElement('section');
+      dr.id = 'drawReview'; dr.className = 'v2-er v2-er3'; dr.hidden = true; dr.setAttribute('aria-live', 'polite');
+      var vv2 = s3.querySelector('#vVerdict');
+      if (vv2) s3.insertBefore(dr, vv2); else s3.appendChild(dr);
     }
   }
 
@@ -2532,6 +2827,17 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       };
       wrappedOpen.__v2wrapped = true;
       window.openProject = wrappedOpen;
+    }
+    // 4단계로 갈 때마다 엑셀 보정 전/후 비교 요약을 개요 위에 맞춘다
+    if (typeof window.goStep === 'function' && !window.goStep.__v2wrapped) {
+      var origStep = window.goStep;
+      var wrappedStep = function (n) {
+        var r = origStep.apply(this, arguments);
+        try { if (n === 4) setTimeout(renderFixStrip, 0); if (n === 3) setTimeout(renderDrawReview, 0); } catch (e) {}
+        return r;
+      };
+      wrappedStep.__v2wrapped = true;
+      window.goStep = wrappedStep;
     }
   }
 
