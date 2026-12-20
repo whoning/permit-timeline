@@ -1696,7 +1696,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     try { openProject(p); } catch (e) {}
     try { if (typeof S !== 'undefined') S.maxStep = Math.max(S.maxStep || 1, 4); goStep(4); } catch (e) {}
     try { renderP3Note(p); } catch (e) {}
-    toast2(key + '안 개요를 4단계 개요·내보내기에 채웠습니다 — 「📥 엑셀(.xlsx)」로 내보낼 수 있습니다 (동별·층별 층 배분은 기획값에 없어 비어 있음)');
+    toast2(key + '안 개요를 4단계에 채웠습니다 — 엑셀(.xlsx) 내보내기 가능 (동별·층별은 비어 있음)');
     return true;
   }
 
