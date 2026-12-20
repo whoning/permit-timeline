@@ -1,20 +1,15 @@
 /*!
- * review_v2.js — 설계검토기 통합 UI v2.2 (2026-12-20)
+ * review_v2.js — 설계검토기 통합 UI v2.4 (2026-12-20)
  *
- *  · 단일 통합 4단계 위자드: ① 주소·기본조건 → ② 대지·면적/안 선택(A·B·C) → ③ 타입·비주거·가정값 → ④ 간편 결과
+ *  · 단일 통합 4단계 위자드: ① 주소·기본조건 → ② 대지·면적 → ③ 타입·비주거·가정값 → ④ 결과
  *  · 예시 필지·지번을 한 번 넣으면 뒤 단계까지 모든 입력이 빈칸 없이 자동으로 채워진다.
- *  · 결과는 간편 요약(선택안 KPI·법령/영향평가 배지·핵심 경고)만 먼저 보이고,
- *    상세 16규칙·학습 카드·검산표·설계개요 시트는 접이식 「상세 보기」로 숨긴다.
+ *  · 2단계는 순수 대지·면적 입력(안 관리 바 없음). 4단계 「결과 요약」 제목 옆의 작은 A안/B안/C안 탭으로
+ *    선택한 안 하나만 SVG 도식 대시보드(대지·건폐율 / 용적률 게이지 / 층수·높이 단면 / 주차 배분)로 보여 준다.
+ *  · 토지·규모 수치로 바로 확인된 결과만 배지로, 도면이 있어야 확인할 항목은 「도면 설계 시 고려사항」으로 분리한다.
+ *    (안전 멈춤·STOP·PASS·확인 필요·자동 판정 보류 같은 내부 용어는 화면에서 쓰지 않는다.)
+ *  · 상세 법령 기록·학습 카드·검산표·설계개요 시트는 접이식 「상세」로 숨긴다.
  *  · 주소 조회만으로 주변 학교(200m)·문화재·비행안전·개발제한·정비구역·수변 등 주변 현황을 읽어
  *    교육환경평가·지하안전영향평가·교통/환경/재해영향평가·설치제한구역을 자동 가늠해 표시한다(Plan3Engine.assessImpacts).
- *
- *  ① 기획단계 > 규모검토 — 기존 7단계 스텝·안 A/B/C·계산/검산·고시문 업로드·가상 예시는 그대로 두고 보완만 덧붙임
- *     · 기준(0) 스텝 상단 카드 — 지번 조회(DataHub/Mock 5종) · 예시 필지 · 직접 입력
- *       → [⚡ A·B·C 3안 자동 생성] Plan3Engine.evaluate() 결과로 규모검토 장면 안 A·B·C 의
- *         기준·대지·타입·비주거·가정값을 채우고 안 비교(6) 스텝으로 부드럽게 전환한다.
- *     · 결과(5) · 안 비교(6) 스텝 하단 — 3안 요약 카드(안 비교) · R-LAW 16규칙 배지(PASS/FAIL/STOP/NA) ·
- *       안전 멈춤 · 학습 카드 3요소(① 근거 법조문 ② 단계 간 연계 이유 ③ 확인 필요 포인트) ·
- *       [이 안으로 개요 채우기 →] (alt.overview 를 4단계 개요로 반영)
  *
  *  ② 계획단계 — 엑셀 파일 업로드 시 자동 실행
  *     RexEngine.analyzeWorkbook() 1차(엑셀 산식·누락·복사 잔재) +
@@ -65,7 +60,7 @@
   }
 
   /* ── 상태 ─────────────────────────────────────────────────────────── */
-  var V2 = { version: '2.3.0', baseDate: readBaseDate() };
+  var V2 = { version: '2.4.0', baseDate: readBaseDate() };
 
   var P3 = {
     targetUse: 'apt',
@@ -337,8 +332,8 @@
 
   /* ── 공용: R-LAW / R-EX 렌더 조각 ─────────────────────────────────── */
   var ST_CLS = { PASS: 'pass', FAIL: 'fail', STOP: 'stop', NA: 'na' };
-  function chip(st) { var s = String(st == null ? '' : st); return '<span class="v2-b st-' + (ST_CLS[s] || 'na') + '">' + esc(s || '—') + '</span>'; }
-  function chipKr(st) { var m = { '통과': 'pass', '불일치': 'fail', '확인 필요': 'stop' }; return '<span class="v2-b st-' + (m[st] || 'na') + '">' + esc(st || '—') + '</span>'; }
+  function chip(st) { var s = String(st == null ? '' : st); var lbl = { PASS: '적합', FAIL: '불일치', STOP: '설계 반영', NA: '해당 없음' }; return '<span class="v2-b st-' + (ST_CLS[s] || 'na') + '">' + esc(lbl[s] || s || '—') + '</span>'; }
+  function chipKr(st) { var m = { '통과': 'pass', '불일치': 'fail', '확인 필요': 'stop' }; var lbl = { '통과': '적합', '불일치': '불일치', '확인 필요': '설계 반영' }; return '<span class="v2-b st-' + (m[st] || 'na') + '">' + esc(lbl[st] || st || '—') + '</span>'; }
 
   function badgesHtml(rlaw) {
     if (!rlaw || !rlaw.rules) return '';
@@ -348,14 +343,16 @@
     }).join('');
   }
 
-  function findingsHtml(r) {
+  function findingsHtml(r, friendly) {
     var fs = r.findings || [];
     if (!fs.length) return '';
     return '<ul class="v2-find">' + fs.map(function (f) {
-      return '<li>' + chip(f.status) + ' <b>' + esc(f.title || '') + '</b> ' + esc(f.message || '') + '</li>';
+      var t = friendly ? cleanUi(f.title || '') : (f.title || '');
+      var m = friendly ? cleanUi(f.message || '') : (f.message || '');
+      return '<li>' + chip(f.status) + ' <b>' + esc(t) + '</b> ' + esc(m) + '</li>';
     }).join('') + '</ul>';
   }
-  function basisHtml(b) {
+  function basisHtml(b, friendly) {
     if (!b) return '';
     var out = '';
     if (b.statutes && b.statutes.length) {
@@ -364,54 +361,58 @@
           (s.version ? ' <i>' + esc(s.version) + '</i>' : '') + (s.effective ? ' <span>시행 ' + esc(s.effective) + '</span>' : '') + '</li>';
       }).join('') + '</ul>';
     }
-    if (b.tags && b.tags.length) out += '<div class="v2-tags">' + b.tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
-    if (b.quote) out += '<p class="v2-quote">' + esc(b.quote) + '</p>';
+    if (b.tags && b.tags.length) out += '<div class="v2-tags">' + b.tags.map(function (t) { return '<span>' + esc(friendly ? cleanUi(t) : t) + '</span>'; }).join('') + '</div>';
+    if (b.quote) out += '<p class="v2-quote">' + esc(friendly ? cleanUi(b.quote) : b.quote) + '</p>';
     return out;
   }
-  function stopItemHtml(s) {
+  function stopItemHtml(s, friendly) {
     var items = (s.checkItems && s.checkItems.length) ? s.checkItems : [];
-    return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">확인 필요 (안전 멈춤)</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || '') + '</span></div>' +
-      '<div class="v2-stop-r"><b>' + esc(s.ruleId || '') + '</b> ' + esc(s.reason || '') + '</div>' +
-      (items.length ? '<div class="v2-stop-c">확인해야 할 항목: ' + items.map(function (x, i) { return '<span>' + (i + 1) + '. ' + esc(x) + '</span>'; }).join(' ') + '</div>' : '') + '</li>';
+    var head = friendly ? cleanUi(s.ruleTitle || '') : (s.ruleId || '');
+    return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">설계 반영</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || '') + '</span></div>' +
+      '<div class="v2-stop-r"><b>' + esc(head) + '</b> ' + esc(cleanUi(s.reason || '')) + '</div>' +
+      (items.length ? '<div class="v2-stop-c">확인할 항목: ' + items.map(function (x, i) { return '<span>' + (i + 1) + '. ' + esc(cleanUi(x)) + '</span>'; }).join(' ') + '</div>' : '') + '</li>';
   }
   function stopsBlock(stops, open) {
-    if (!stops || !stops.length) return '<p class="v2-none">안전 멈춤(확인 필요) 항목이 없습니다.</p>';
-    return '<details class="v2-stops"' + (open ? ' open' : '') + '><summary>안전 멈춤 ' + stops.length + '건 — [상태] [멈춤 축·태그] [사유] [확인해야 할 항목]</summary><ul class="v2-stoplist">' +
-      stops.map(stopItemHtml).join('') + '</ul></details>';
+    if (!stops || !stops.length) return '<p class="v2-none">설계 단계 반영 항목이 없습니다.</p>';
+    return '<details class="v2-stops"' + (open ? ' open' : '') + '><summary>설계 반영 ' + stops.length + '건 — [상태] [축·태그] [사유] [확인할 항목]</summary><ul class="v2-stoplist">' +
+      stops.map(function (st) { return stopItemHtml(st, false); }).join('') + '</ul></details>';
   }
-  function cardMiniHtml(c) {
+  function cardMiniHtml(c, friendly) {
     if (!c) return '';
     var link = c.link || {};
     var cps = c.checkPoints || [];
+    var cu = function (x) { return friendly ? cleanUi(x) : x; };
     return '<div class="v2-cardmini">' +
-      '<div><h5>① 근거 법조문</h5>' + basisHtml(c.basis) + '</div>' +
-      '<div><h5>② 단계 간 연계 이유</h5><p class="v2-link"><b>' + esc(link.fromStep || '') + '</b> → <b>' + esc(link.toStep || '') + '</b></p><p>' + esc(link.why || '') + '</p>' +
-        (link.sharedInputs && link.sharedInputs.length ? '<p class="v2-shared">공통 입력: ' + link.sharedInputs.map(esc).join(' · ') + '</p>' : '') + '</div>' +
-      '<div><h5>③ 확인 필요 포인트</h5>' + (cps.length ? '<ul class="v2-cp">' + cps.map(function (p) {
-        return '<li><span class="v2-stop-tag">' + esc(p.tag || '') + '</span> ' + esc(p.what || p.reason || '') + (p.how ? ' <i>→ ' + esc(p.how) + '</i>' : '') + '</li>';
+      '<div><h5>① 근거 법조문</h5>' + basisHtml(c.basis, friendly) + '</div>' +
+      '<div><h5>② 단계 간 연계 이유</h5><p class="v2-link"><b>' + esc(cu(link.fromStep || '')) + '</b> → <b>' + esc(cu(link.toStep || '')) + '</b></p><p>' + esc(cu(link.why || '')) + '</p>' +
+        (link.sharedInputs && link.sharedInputs.length ? '<p class="v2-shared">공통 입력: ' + link.sharedInputs.map(function (x) { return esc(cu(x)); }).join(' · ') + '</p>' : '') + '</div>' +
+      '<div><h5>③ 설계 시 확인 포인트</h5>' + (cps.length ? '<ul class="v2-cp">' + cps.map(function (p) {
+        return '<li><span class="v2-stop-tag">' + esc(p.tag || '') + '</span> ' + esc(cu(p.what || p.reason || '')) + (p.how ? ' <i>→ ' + esc(cu(p.how)) + '</i>' : '') + '</li>';
       }).join('') + '</ul>' : '<p class="v2-none">없음</p>') + '</div>' +
-      '</div>' + appliedHtml(c.appliedHere);
+      '</div>' + appliedHtml(c.appliedHere, friendly);
   }
-  function appliedHtml(a) {
+  function appliedHtml(a, friendly) {
     if (!a) return '';
     var val = vstr(a.value);
+    var cu = function (x) { return friendly ? cleanUi(x) : x; };
     return '<div class="v2-applied"><span class="v2-k">적용</span>' + (a.state ? chipStateKr(a.state) : '') +
-      (val ? ' <b>' + esc(val) + '</b>' : '') + (a.note ? '<p>' + esc(a.note) + '</p>' : '') +
+      (val ? ' <b>' + esc(cu(val)) + '</b>' : '') + (a.note ? '<p>' + esc(cu(a.note)) + '</p>' : '') +
       (a.file ? '<span class="v2-meta">' + esc(a.file) + (a.sheet ? ' · ' + esc(a.sheet) : '') + (a.cells && a.cells.length ? ' · ' + esc(a.cells.join(', ')) : '') + '</span>' : '') + '</div>';
   }
   function chipStateKr(st) {
     var m = { '대상': 'pass', '비대상': 'na', '확인필요': 'stop', '확인 필요': 'stop' };
-    return '<span class="v2-b st-' + (m[st] || 'na') + '">' + esc(st) + '</span>';
+    var lbl = { '대상': '대상', '비대상': '해당 없음', '확인필요': '설계 반영', '확인 필요': '설계 반영' };
+    return '<span class="v2-b st-' + (m[st] || 'na') + '">' + esc(lbl[st] || st) + '</span>';
   }
 
-  function ruleHtml(r) {
-    var short = String(r.message || '').replace(/\s+/g, ' ');
+  function ruleHtml(r, friendly) {
+    var short = cleanUi(String(r.message || '').replace(/\s+/g, ' '));
     if (short.length > 110) short = short.slice(0, 110) + '…';
-    return '<details class="v2-rule" data-rid="' + esc(r.id) + '"><summary>' + chip(r.status) + ' <code>' + esc(r.id) + '</code> <b>' + esc(r.title || '') + '</b><span class="v2-rmsg">' + esc(short) + '</span></summary>' +
-      '<div class="v2-rbody">' + '<p class="v2-rfull">' + esc(r.message || '') + '</p>' + findingsHtml(r) +
-      '<div class="v2-sub"><h5>근거</h5>' + basisHtml(r.basis) + '</div>' +
-      (r.stops && r.stops.length ? '<div class="v2-sub"><h5>안전 멈춤</h5><ul class="v2-stoplist">' + r.stops.map(stopItemHtml).join('') + '</ul></div>' : '') +
-      (r.card ? '<div class="v2-sub"><h5>학습 카드</h5>' + cardMiniHtml(r.card) + '</div>' : '') + '</div></details>';
+    return '<details class="v2-rule" data-rid="' + esc(r.id) + '"><summary>' + chip(r.status) + (friendly ? '' : ' <code>' + esc(r.id) + '</code>') + ' <b>' + esc(friendly ? cleanUi(r.title || '') : (r.title || '')) + '</b><span class="v2-rmsg">' + esc(short) + '</span></summary>' +
+      '<div class="v2-rbody">' + '<p class="v2-rfull">' + esc(cleanUi(r.message || '')) + '</p>' + findingsHtml(r, friendly) +
+      '<div class="v2-sub"><h5>근거</h5>' + basisHtml(r.basis, friendly) + '</div>' +
+      (r.stops && r.stops.length ? '<div class="v2-sub"><h5>설계 단계 반영</h5><ul class="v2-stoplist">' + r.stops.map(function (st) { return stopItemHtml(st, friendly); }).join('') + '</ul></div>' : '') +
+      (r.card ? '<div class="v2-sub"><h5>학습 카드</h5>' + cardMiniHtml(r.card, friendly) + '</div>' : '') + '</div></details>';
   }
   function rlawSummaryHtml(l) {
     var s = l.summary || {};
@@ -824,6 +825,80 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
 #planRoot .v2-detbody .v2-rbody{padding:2px 2px 12px 18px;font-size:12.5px}
 #planRoot .v2-detbody .v2-quote,#planRoot .v2-detbody .v2-stat{font-size:12px}
 #planRoot .p3s-warn{margin:6px 0 8px;font-size:12px;color:var(--sw-mut,#4A4842)}
+/* ── v2.4 결과 화면 — 도식 대시보드 · 도면 설계 시 고려사항 (2026-12-20) ── */
+#planRoot .v2-alttabs{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:999px;background:#F1EFE7}
+#planRoot .v2-alttab{appearance:none;border:0;background:transparent;border-radius:999px;padding:5px 15px;font-size:12.5px;font-weight:600;color:var(--sw-mut,#4A4842);cursor:pointer;line-height:1.3;transition:background .22s var(--ap-ease,cubic-bezier(.22,1,.36,1)),color .22s}
+#planRoot .v2-alttab:hover{color:var(--sw-ink,#141413)}
+#planRoot .v2-alttab[aria-selected="true"]{background:var(--sw-ink,#141413);color:#fff}
+#planRoot .v2-alttab:disabled{opacity:.35;cursor:default}
+#planRoot .v2-altaction{display:flex;align-items:center}
+#planRoot .v2-altaction .p3s-apply{border-radius:999px;background:var(--sw-acc,#E04E26);border-color:var(--sw-acc,#E04E26);color:#fff;font-weight:600;padding:8px 18px;font-size:13.5px}
+#planRoot .v2-rt-head{margin:0 0 4px}
+#planRoot .v2-rt-head .v2-rt-title{border-top:0;padding-top:0;font-size:21px;font-weight:700;letter-spacing:-.04em;margin:0 0 3px;line-height:1.2}
+#planRoot .v2-rt-sub{margin:0;font-size:12.5px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-siteflags{display:flex;flex-wrap:wrap;gap:5px 6px;margin:10px 0 0}
+#planRoot .v2-sflag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--sw-ink,#141413);border:1px solid var(--ap-line,rgba(20,20,19,.12));border-radius:999px;padding:3px 10px;background:#fff}
+#planRoot .v2-sflag b{font-weight:700}
+#planRoot .v2-sflag i{font-style:normal;font-family:var(--f-mono,monospace);font-size:10px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-sflag.t-warn{border-color:var(--warn,#B8421B);color:var(--warn,#B8421B)}
+#planRoot .v2-dash{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0 2px;border-top:1px solid var(--sw-ink,#141413);border-bottom:1px solid var(--ap-line,rgba(20,20,19,.12))}
+#planRoot .v2-dcol{padding:14px 18px 12px;min-width:0;border-left:1px solid var(--ap-line,rgba(20,20,19,.12));display:flex;flex-direction:column;gap:2px}
+#planRoot .v2-dcol:first-child{border-left:0;padding-left:0}
+#planRoot .v2-dcol:last-child{padding-right:0}
+@media(max-width:1080px){#planRoot .v2-dash{grid-template-columns:repeat(2,minmax(0,1fr))}#planRoot .v2-dcol:nth-child(3){border-left:0;padding-left:0;border-top:1px solid var(--ap-line,rgba(20,20,19,.12))}#planRoot .v2-dcol:nth-child(4){border-top:1px solid var(--ap-line,rgba(20,20,19,.12))}}
+@media(max-width:620px){#planRoot .v2-dash{grid-template-columns:1fr}#planRoot .v2-dcol{border-left:0!important;padding-left:0!important;border-top:1px solid var(--ap-line,rgba(20,20,19,.12))}#planRoot .v2-dcol:first-child{border-top:0}}
+#planRoot .v2-dh{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:20px}
+#planRoot .v2-dlab{font-family:var(--f-mono,monospace);font-size:10.5px;letter-spacing:.08em;color:var(--sw-mut,#4A4842);text-transform:uppercase}
+#planRoot .v2-dpill{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:1.5;white-space:nowrap}
+#planRoot .v2-dpill.ok{background:var(--sw-ink,#141413);color:#fff}
+#planRoot .v2-dpill.bad{background:var(--warn,#B8421B);color:#fff}
+#planRoot .v2-dpill.mute{border:1px solid var(--ap-line,rgba(20,20,19,.16));color:var(--sw-mut,#4A4842);font-weight:600}
+#planRoot .v2-dfig{font-size:29px;font-weight:800;letter-spacing:-.045em;line-height:1.14;color:var(--sw-ink,#141413);margin:5px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#planRoot .v2-dfig em{font-style:normal;font-size:14px;font-weight:600;letter-spacing:-.02em;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-dsub{font-size:11.5px;color:var(--sw-mut,#4A4842);margin:1px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#planRoot .v2-svg{display:block;width:100%;max-width:340px;height:auto;margin:8px 0 2px;overflow:visible}
+#planRoot .v2-svg text{font-family:var(--f-body,Pretendard,sans-serif)}
+#planRoot .v2-svgt{font-size:10.5px;fill:#141413;font-weight:600}
+#planRoot .v2-svgt2{font-size:9.5px;fill:#4A4842;font-weight:500}
+#planRoot .v2-svgb{font-size:10px;fill:#fff;font-weight:700}
+#planRoot .v2-svgn{font-size:27px;font-weight:800;fill:#141413;letter-spacing:-.03em}
+#planRoot .v2-conf{margin:16px 0 0}
+#planRoot .v2-sec-h{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+#planRoot .v2-sec-h b{font-size:13.5px;font-weight:700;letter-spacing:-.01em}
+#planRoot .v2-sec-h span{font-size:11.5px;color:var(--sw-mut,#4A4842)}
+#planRoot .v2-chips{display:flex;flex-wrap:wrap;gap:6px}
+#planRoot .v2-cf{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sw-ink,#141413);border:1px solid var(--ap-line,rgba(20,20,19,.14));border-radius:999px;padding:4px 11px 4px 8px;background:#fff;white-space:nowrap}
+#planRoot .v2-cf span{font-weight:500}
+#planRoot .v2-cf.bad{border-color:var(--warn,#B8421B);color:var(--warn,#B8421B)}
+#planRoot .v2-improw{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+#planRoot .v2-impb{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ap-line,rgba(20,20,19,.14));border-radius:999px;padding:4px 11px;font-size:12px;background:#fff;color:var(--sw-ink,#141413);white-space:nowrap;cursor:default}
+#planRoot .v2-impb b{font-weight:600}
+#planRoot .v2-impb i{font-style:normal;font-size:11px;opacity:.86}
+#planRoot .v2-impb.t-hit{background:var(--sw-ink,#141413);border-color:var(--sw-ink,#141413);color:#fff}
+#planRoot .v2-impb.t-warn{background:var(--warn,#B8421B);border-color:var(--warn,#B8421B);color:#fff}
+#planRoot .v2-impb.t-ok,#planRoot .v2-impb.t-na{color:var(--sw-mut,#4A4842)}
+#planRoot .v2-impb.t-na{border-style:dashed}
+#planRoot .v2-notes{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+#planRoot .v2-notes li{font-size:12px;color:var(--sw-ink,#141413);padding-left:10px;border-left:2px solid var(--sw-acc,#E04E26);line-height:1.45}
+#planRoot .v2-dwg{margin:18px 0 0;padding:15px 0 0;border-top:1px solid var(--ap-line,rgba(20,20,19,.12))}
+#planRoot .v2-dwg .v2-sec-h{margin:0 0 2px}
+#planRoot .v2-sec-n{font-family:var(--f-mono,monospace);font-size:10.5px;color:var(--sw-mut,#4A4842);margin-left:auto}
+#planRoot .v2-cklist{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px}
+@media(max-width:860px){#planRoot .v2-cklist{grid-template-columns:1fr}}
+#planRoot .v2-ck{display:grid;grid-template-columns:30px minmax(0,1fr);gap:11px;align-items:start;padding:11px 0;border-top:1px solid var(--ap-line,rgba(20,20,19,.1));margin:0}
+#planRoot .v2-ck-ico{width:30px;height:30px;border-radius:9px;background:#F1EFE7;color:var(--sw-ink,#141413);display:inline-flex;align-items:center;justify-content:center}
+#planRoot .v2-ck-b{min-width:0}
+#planRoot .v2-ck-h{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#planRoot .v2-ck-tag{font-family:var(--f-mono,monospace);font-size:9.5px;letter-spacing:.06em;color:var(--sw-mut,#4A4842);border:1px solid var(--ap-line,rgba(20,20,19,.14));border-radius:4px;padding:0 5px;line-height:1.65;white-space:nowrap}
+#planRoot .v2-ck-h b{font-size:13px;font-weight:700;letter-spacing:-.01em}
+#planRoot .v2-ck p{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--sw-mut,#4A4842)}
+@keyframes v2swap{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#planRoot [data-pl="3"] .v2-swap{animation:v2swap .42s var(--ap-ease,cubic-bezier(.22,1,.36,1)) both}
+@keyframes v2arc{from{stroke-dasharray:0 100}}
+#planRoot .v2-far-arc{animation:v2arc 1s var(--ap-ease,cubic-bezier(.22,1,.36,1)) both}
+@keyframes v2bar{from{transform:scaleX(0)}}
+#planRoot .v2-pk-fill{transform-box:fill-box;transform-origin:left center;animation:v2bar .7s var(--ap-ease,cubic-bezier(.22,1,.36,1)) both}
+@media(prefers-reduced-motion:reduce){#planRoot .v2-swap,#planRoot .v2-far-arc,#planRoot .v2-pk-fill{animation:none!important}}
 `;
 
   function injectCss() {
@@ -1182,12 +1257,13 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
   }
 
   function pickAlt(k) {
+    if (!k) return;
     P3.altSel = k;
     var H = planHook();
-    if (H && H.P && H.P.scn) {
-      var idx = -1, re = new RegExp('^안\\s*' + k + '(\\b|\\s|$)');
-      for (var i = 0; i < H.P.scn.length; i++) if (re.test(H.P.scn[i].name || '')) { idx = i; break; }
-      if (idx >= 0 && idx !== H.P.cur) { var b = document.querySelector('#plScn [data-scn="' + idx + '"]'); if (b) { b.click(); P3.altDirty = true; P3.resDirty = true; scheduleEnhance(); return; } }
+    var idx = altSceneIndex(k);
+    if (H && idx >= 0 && H.P && H.P.scn && idx !== H.P.cur) {
+      try { H.switchScn(idx); } catch (e) {}
+      try { H.result(); } catch (e) {}
     }
     P3.altDirty = true; P3.resDirty = true; scheduleEnhance();
   }
@@ -1391,25 +1467,419 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
   }
   var IMP_SHORT = { edu: '교육환경', eduLimit: '설치제한', under: '지하안전', traffic: '교통영향', env: '환경영향', smallEnv: '소규모환경', disaster: '재해영향' };
 
-  /* ── 4단계 — 간편 결과 + 접이식 상세 ────────────────────────────── */
-  function siteStopHtml(s) {
-    return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">확인 필요</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || ('축 ' + (s.axis || ''))) + '</span></div>' +
-      '<div class="v2-stop-r"><b>' + esc(s.label || s.field || '') + '</b> — ' + esc(s.reason || '') + '</div></li>';
+  /* ── 4단계 — 도식 대시보드 + 확인된 결과 + 도면 설계 시 고려사항 (v2.4 · 2026-12-20) ──
+   *  · 결과 요약 제목 옆 A·B·C 탭(PlanUI 가 그린다)으로 선택 안만 깔끔하게 보여 준다.
+   *  · SVG 삽도: 대지 대비 건축면적(건폐율) · 용적률 게이지 · 층수·높이 단면 매스 · 지상/지하 주차 배분.
+   *  · 토지·규모 수치로 바로 확인된 결과만 배지로, 도면이 있어야 확인할 항목은 「도면 설계 시 고려사항」으로 분리.
+   *  · 안전 멈춤·STOP·PASS·확인 필요·자동 판정 보류 같은 내부 용어는 화면 문구에서 걷어 낸다. */
+
+  function cleanUi(s) {
+    return String(s == null ? '' : s)
+      .replace(/안전\s*멈춤/g, '설계 반영')
+      .replace(/확인\s*필요\s*\(\s*STOP\s*\)/g, '설계 단계 확인')
+      .replace(/확인\s*필요/g, '확인')
+      .replace(/\s*\(\s*R-LAW-\d+\s*\)/g, '')
+      .replace(/\bR-LAW-\d+\b/g, '')
+      .replace(/\[STOP\]/g, '[설계 반영]')
+      .replace(/\[PASS\]/g, '[적합]')
+      .replace(/\[FAIL\]/g, '[불일치]')
+      .replace(/\[NA\]/g, '[해당 없음]')
+      .replace(/\bSTOP\b/g, '설계 반영')
+      .replace(/\bPASS\b/g, '적합')
+      .replace(/\bFAIL\b/g, '불일치')
+      .replace(/\bNA\b/g, '해당 없음')
+      .replace(/자동\s*판정\s*보류/g, '설계 단계 검토')
+      .replace(/자동\s*판정하지\s*않음/g, '설계 단계에서 검토')
+      .replace(/판정할\s*수\s*없습니다/g, '도면·자료로 확인합니다')
+      .replace(/판정하지\s*않습니다/g, '도면·자료로 확인합니다');
   }
 
-  var IMP_CARD_LABEL = { eduLimit: '설치제한시설' };
-  function impactCardsHtml(imp, alt, site) {
-    if (!imp || !imp.items || !imp.items.length) return '';
-    return imp.items.map(function (it) {
-      return '<div class="v2-imp t-' + esc(it.tone || 'na') + '" title="' + esc((it.detail || '') + (it.basis ? ' · ' + it.basis : '')) + '">' +
-        '<div class="v2-imp-h"><b>' + esc(IMP_CARD_LABEL[it.id] || it.label) + '</b><span class="v2-imp-st">' + esc(it.status) + '</span></div>' +
-        '<p>' + esc(impactShort(it, alt, site)) + '</p></div>';
+  function okIco(ok) {
+    if (ok) return '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#141413"/><path d="M4.6 8.2l2.2 2.2 4.6-4.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#B8421B"/><path d="M8 4.2v4.8M8 11.3v.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  }
+
+  /* ── SVG 도식 4종 ─────────────────────────────────────────────────── */
+  function svgSite(p, rr, inp, caps) {
+    var site = (inp && inp.대지면적 > 0) ? inp.대지면적 : (p.site || 0);
+    var bld = (inp && inp.건축면적 > 0) ? inp.건축면적 : (p.bld || 0);
+    var bcr = site > 0 ? bld / site : 0;
+    var cap = (caps && caps.bcr != null) ? caps.bcr : (inp && inp.기준 && inp.기준.건폐율상한 != null ? inp.기준.건폐율상한 * 100 : null);
+    var bad = cap != null && bcr * 100 > cap + 1e-6;
+    var sx = 36, sy = 28, sw = 188, sh = 86;
+    var r = Math.max(0.0001, Math.min(1, bcr));
+    var fw = Math.max(8, sw * Math.sqrt(r)), fh = Math.max(6, sh * Math.sqrt(r));
+    var fx = sx + (sw - fw) / 2, fy = sy + (sh - fh) / 2;
+    var fill = bad ? '#B8421B' : '#141413';
+    var fit = fw >= 54 && fh >= 15;
+    var s = '<svg class="v2-svg" viewBox="0 0 260 136" role="img" aria-label="대지면적 대비 건축면적 도식">';
+    s += '<rect x="' + sx + '" y="' + sy + '" width="' + sw + '" height="' + sh + '" rx="3" fill="#F7F6F2" stroke="#141413" stroke-opacity=".34" stroke-width="1.2"/>';
+    s += '<line x1="' + sx + '" y1="20" x2="' + (sx + sw) + '" y2="20" stroke="#141413" stroke-opacity=".34" stroke-width="1"/>';
+    s += '<line x1="' + sx + '" y1="16" x2="' + sx + '" y2="24" stroke="#141413" stroke-opacity=".34" stroke-width="1"/>';
+    s += '<line x1="' + (sx + sw) + '" y1="16" x2="' + (sx + sw) + '" y2="24" stroke="#141413" stroke-opacity=".34" stroke-width="1"/>';
+    s += '<text x="' + (sx + sw / 2) + '" y="13" text-anchor="middle" class="v2-svgt">대지 ' + nf(site, 0) + '㎡</text>';
+    s += '<rect x="' + fx.toFixed(1) + '" y="' + fy.toFixed(1) + '" width="' + fw.toFixed(1) + '" height="' + fh.toFixed(1) + '" rx="1.5" fill="' + fill + '"/>';
+    if (fit) s += '<text x="' + (fx + fw / 2).toFixed(1) + '" y="' + (fy + fh / 2 + 3.5).toFixed(1) + '" text-anchor="middle" class="v2-svgb">' + nf(bld, 0) + '㎡</text>';
+    s += '<text x="' + sx + '" y="' + (sy + sh + 17) + '" class="v2-svgt2">' + (cap != null ? '건폐율 상한 ' + pctf(cap) : '건폐율 ' + pctf(bcr * 100)) + '</text>';
+    s += '</svg>';
+    return s;
+  }
+
+  function svgFar(p, rr, inp, caps) {
+    var far = rr ? rr.용적률 * 100 : p.far;
+    var cap = (caps && caps.far != null) ? caps.far : (inp && inp.기준 && inp.기준.용적률상한 != null ? inp.기준.용적률상한 * 100 : null);
+    var val = (far != null && isFinite(far)) ? far : 0;
+    var max = Math.max(val, cap || 0, 1) * 1.12;
+    var frac = Math.max(0, Math.min(1, val / max));
+    var bad = cap != null && val > cap + 1e-6;
+    var cx = 130, cy = 104, R = 84;
+    var d = 'M ' + (cx - R) + ' ' + cy + ' A ' + R + ' ' + R + ' 0 0 1 ' + (cx + R) + ' ' + cy;
+    var col = bad ? '#B8421B' : '#141413';
+    var s = '<svg class="v2-svg" viewBox="0 0 260 136" role="img" aria-label="용적률 게이지">';
+    s += '<path d="' + d + '" fill="none" stroke="#E8E4DA" stroke-width="13" stroke-linecap="round"/>';
+    if (frac > 0.002) s += '<path class="v2-far-arc" d="' + d + '" fill="none" stroke="' + col + '" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="' + (frac * 100).toFixed(2) + ' 100"/>';
+    if (cap != null) {
+      var cf = Math.max(0, Math.min(1, cap / max));
+      var a = Math.PI * (1 - cf);
+      var tx = cx + R * Math.cos(a), ty = cy - R * Math.sin(a);
+      var tx2 = cx + (R + 9) * Math.cos(a), ty2 = cy - (R + 9) * Math.sin(a);
+      s += '<line x1="' + tx.toFixed(1) + '" y1="' + ty.toFixed(1) + '" x2="' + tx2.toFixed(1) + '" y2="' + ty2.toFixed(1) + '" stroke="#E04E26" stroke-width="2" stroke-linecap="round"/>';
+      s += '<circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="3.2" fill="#fff" stroke="#E04E26" stroke-width="1.6"/>';
+    }
+    s += '<text x="' + cx + '" y="' + (cy - 10) + '" text-anchor="middle" class="v2-svgt" style="font-size:12px">' + (cap != null ? '상한 ' + pctf(cap) : '용적률') + '</text>';
+    var gfaT = rr ? rr.연면적 : p.gfa;
+    s += '<text x="' + cx + '" y="' + (cy + 20) + '" text-anchor="middle" class="v2-svgt2">연면적 ' + nf(gfaT, 0) + '㎡</text>';
+    s += '</svg>';
+    return s;
+  }
+
+  function svgMass(p, rr, inp) {
+    var floors = (inp && inp.지상층수 > 0) ? inp.지상층수 : (p.floors || 0);
+    var basements = (inp && inp.지하층수 != null) ? inp.지하층수 : (p.basements || 0);
+    var height = (inp && inp.높이 > 0) ? inp.높이 : (p.height || 0);
+    var hl = (inp && inp.기준 && inp.기준.높이상한 != null) ? inp.기준.높이상한 : null;
+    var gy = 100, topY = 16;
+    var scaleMax = Math.max(height || 1, hl || 0) * 1.1;
+    var pxM = (gy - topY) / scaleMax;
+    var th = Math.max(10, height * pxM);
+    var tw = 62, tx = 130 - tw / 2;
+    var n = Math.max(1, Math.round(floors || 1));
+    var nShow = Math.min(n, 36);
+    var bh = th / nShow;
+    var s = '<svg class="v2-svg" viewBox="0 0 260 136" role="img" aria-label="지상·지하 층수와 높이 단면 도식">';
+    if (hl != null) {
+      var ly = gy - hl * pxM;
+      s += '<line x1="24" y1="' + ly.toFixed(1) + '" x2="236" y2="' + ly.toFixed(1) + '" stroke="#E04E26" stroke-width="1.2" stroke-dasharray="4 3"/>';
+      s += '<text x="236" y="' + (ly - 4).toFixed(1) + '" text-anchor="end" class="v2-svgt2" style="fill:#C23C16">높이 상한 ' + nf(hl, 1) + 'm</text>';
+    }
+    for (var i = 0; i < nShow; i++) {
+      var y = gy - (i + 1) * bh;
+      s += '<rect x="' + tx + '" y="' + y.toFixed(2) + '" width="' + tw + '" height="' + Math.max(0.6, bh - 0.5).toFixed(2) + '" fill="#141413" fill-opacity="' + (i % 2 ? '0.8' : '0.94') + '"/>';
+    }
+    var b = Math.max(0, Math.round(basements || 0));
+    if (b > 0) {
+      var bTotal = Math.min(28, Math.max(12, b * 8));
+      var bBand = bTotal / b;
+      for (var j = 0; j < b; j++) {
+        s += '<rect x="' + tx + '" y="' + (gy + j * bBand + 0.3).toFixed(2) + '" width="' + tw + '" height="' + (bBand - 0.6).toFixed(2) + '" fill="#4A4842" fill-opacity="' + (j % 2 ? '0.78' : '0.92') + '"/>';
+      }
+    }
+    s += '<line x1="22" y1="' + gy + '" x2="238" y2="' + gy + '" stroke="#141413" stroke-width="1.4"/>';
+    for (var gx = 34; gx <= 226; gx += 16) s += '<line x1="' + gx + '" y1="' + (gy + 2) + '" x2="' + (gx - 5) + '" y2="' + (gy + 8) + '" stroke="#141413" stroke-opacity=".28" stroke-width="1"/>';
+    if (b > 0) s += '<text x="' + (tx - 8) + '" y="' + (gy + 12) + '" text-anchor="end" class="v2-svgt">지하 ' + b + '층</text>';
+    s += '<line x1="' + (tx + tw + 12) + '" y1="' + gy + '" x2="' + (tx + tw + 12) + '" y2="' + (gy - th).toFixed(1) + '" stroke="#141413" stroke-opacity=".38" stroke-width="1"/>';
+    s += '<line x1="' + (tx + tw + 8) + '" y1="' + gy + '" x2="' + (tx + tw + 16) + '" y2="' + gy + '" stroke="#141413" stroke-opacity=".38" stroke-width="1"/>';
+    s += '<line x1="' + (tx + tw + 8) + '" y1="' + (gy - th).toFixed(1) + '" x2="' + (tx + tw + 16) + '" y2="' + (gy - th).toFixed(1) + '" stroke="#141413" stroke-opacity=".38" stroke-width="1"/>';
+    s += '<text x="' + (tx + tw + 21) + '" y="' + (gy - th / 2 + 3) + '" class="v2-svgt2">' + nf(height, 1) + 'm</text>';
+    s += '</svg>';
+    return s;
+  }
+
+  function svgPark(p, rr) {
+    var plan = 0, law = 0;
+    if (rr && rr.주차) {
+      plan = rr.주차.총주차 || 0;
+      law = (rr.주차.법정공동 || 0) + (rr.주차.법정근생 || 0) + (rr.주차.법정노유자 || 0);
+    } else if (p.park) { plan = p.park.plan || 0; law = p.park.law || 0; }
+    var pk = p.park || {};
+    var g = Math.max(0, Math.min(plan, +pk.ground || 0));
+    var u = Math.max(0, plan - g);
+    var maxV = Math.max(plan, law, 1);
+    var x0 = 52, bw = 188, y1 = 20, h1 = 20, y2 = 60, h2 = 12;
+    var gw = bw * g / maxV, uw = bw * u / maxV, lw = bw * law / maxV;
+    var ok = plan >= law;
+    var s = '<svg class="v2-svg" viewBox="0 0 260 126" role="img" aria-label="지상·지하 주차 배분 도식">';
+    s += '<text x="' + x0 + '" y="13" class="v2-svgt2">계획</text>';
+    s += '<rect x="' + x0 + '" y="' + y1 + '" width="' + bw + '" height="' + h1 + '" rx="3" fill="#F1EFE7"/>';
+    if (gw > 0.5) s += '<rect class="v2-pk-fill" x="' + x0 + '" y="' + y1 + '" width="' + gw.toFixed(1) + '" height="' + h1 + '" rx="2" fill="#E04E26"/>';
+    if (uw > 0.5) s += '<rect class="v2-pk-fill" x="' + (x0 + gw).toFixed(1) + '" y="' + y1 + '" width="' + uw.toFixed(1) + '" height="' + h1 + '" rx="2" fill="#141413"/>';
+    s += '<text x="' + x0 + '" y="' + (y2 - 4) + '" class="v2-svgt2">법정</text>';
+    s += '<rect x="' + x0 + '" y="' + y2 + '" width="' + bw + '" height="' + h2 + '" rx="3" fill="#F1EFE7"/>';
+    s += '<rect class="v2-pk-fill" x="' + x0 + '" y="' + y2 + '" width="' + Math.max(2, lw).toFixed(1) + '" height="' + h2 + '" rx="2" fill="#B9B4A6"/>';
+    var diff = plan - law;
+    s += '<text x="' + x0 + '" y="94" class="v2-svgt">' + (ok ? '법정보다 ' + nf(diff, 0) + '대 여유' : '법정보다 ' + nf(-diff, 0) + '대 부족') + '</text>';
+    s += '<rect x="' + x0 + '" y="105" width="9" height="9" rx="2" fill="#E04E26"/><text x="' + (x0 + 13) + '" y="113" class="v2-svgt2">지상 ' + nf(g, 0) + '대</text>';
+    s += '<rect x="' + (x0 + 78) + '" y="105" width="9" height="9" rx="2" fill="#141413"/><text x="' + (x0 + 91) + '" y="113" class="v2-svgt2">지하 ' + nf(u, 0) + '대</text>';
+    s += '</svg>';
+    return s;
+  }
+
+  /* ── 도식 대시보드 (4칸, 카드 중첩 없이 구분선만) ─────────────────── */
+  function dashHtml(p, rr, inp, caps) {
+    var bcrPct = rr ? rr.건폐율 * 100 : (p.bcr != null ? p.bcr : null);
+    var farPct = rr ? rr.용적률 * 100 : (p.far != null ? p.far : null);
+    var bcrCap = (caps && caps.bcr != null) ? caps.bcr : (inp && inp.기준 && inp.기준.건폐율상한 != null ? inp.기준.건폐율상한 * 100 : null);
+    var farCap = (caps && caps.far != null) ? caps.far : (inp && inp.기준 && inp.기준.용적률상한 != null ? inp.기준.용적률상한 * 100 : null);
+    var bcrOk = bcrCap == null || bcrPct == null || bcrPct <= bcrCap + 1e-6;
+    var farOk = farCap == null || farPct == null || farPct <= farCap + 1e-6;
+    var site = inp && inp.대지면적 > 0 ? inp.대지면적 : (p.site || 0);
+    var bld = inp && inp.건축면적 > 0 ? inp.건축면적 : (p.bld || 0);
+    var floors = inp && inp.지상층수 > 0 ? inp.지상층수 : p.floors;
+    var basements = inp && inp.지하층수 != null ? inp.지하층수 : p.basements;
+    var height = inp && inp.높이 > 0 ? inp.높이 : p.height;
+    var hl = inp && inp.기준 && inp.기준.높이상한 != null ? inp.기준.높이상한 : null;
+    var units = rr ? rr.세대수 : p.units;
+    var unitWord = p.unitWord || p.unitsKind || '세대';
+    var gfaUp = rr ? rr.지상연면적 : p.gfaUp;
+    var gfaDown = rr ? rr.지하연면적 : p.gfaDown;
+    var gfa = rr ? rr.연면적 : p.gfa;
+    var plan = 0, law = 0;
+    if (rr && rr.주차) { plan = rr.주차.총주차 || 0; law = (rr.주차.법정공동 || 0) + (rr.주차.법정근생 || 0) + (rr.주차.법정노유자 || 0); }
+    else if (p.park) { plan = p.park.plan || 0; law = p.park.law || 0; }
+    var pk = p.park || {};
+    var g = Math.max(0, Math.min(plan, +pk.ground || 0));
+    var u = Math.max(0, plan - g);
+    var pill = function (ok, y, n) { return '<span class="v2-dpill ' + (ok ? 'ok' : 'bad') + '">' + (ok ? y : n) + '</span>'; };
+    var massPill = hl != null ? pill((height || 0) <= hl + 1e-6, '적합', '초과') : '';
+    return '<div class="v2-dash">' +
+      '<div class="v2-dcol"><div class="v2-dh"><span class="v2-dlab">대지 · 건폐율</span>' + (bcrCap != null ? pill(bcrOk, '적합', '초과') : '') + '</div>' +
+        '<div class="v2-dfig">' + pctf(bcrPct) + '</div>' +
+        svgSite(p, rr, inp, caps) + '</div>' +
+      '<div class="v2-dcol"><div class="v2-dh"><span class="v2-dlab">용적률</span>' + (farCap != null ? pill(farOk, '적합', '초과') : '') + '</div>' +
+        '<div class="v2-dfig">' + pctf(farPct) + '</div>' +
+        svgFar(p, rr, inp, caps) + '</div>' +
+      '<div class="v2-dcol"><div class="v2-dh"><span class="v2-dlab">규모 · 높이</span>' + massPill + '</div>' +
+        '<div class="v2-dfig">지상 ' + esc(floors) + '층<em> · ' + nf(units, 0) + esc(unitWord) + '</em></div>' +
+        svgMass(p, rr, inp) + '</div>' +
+      '<div class="v2-dcol"><div class="v2-dh"><span class="v2-dlab">주차</span>' + pill(plan >= law, '충족', '부족') + '</div>' +
+        '<div class="v2-dfig">' + nf(plan, 0) + '대<em> · 법정 ' + nf(law, 0) + '대</em></div>' +
+        svgPark(p, rr) + '</div>' +
+      '</div>';
+  }
+
+  /* ── 확인된 결과 — 법정 기준 충족(검산) · 영향평가 배지 ──────────── */
+  var CHECK_FMT = {
+    '용적률': function (c) { return '용적률 ' + pctf(c.값 * 100) + ' · 상한 ' + pctf(c.기준 * 100); },
+    '건폐율': function (c) { return '건폐율 ' + pctf(c.값 * 100) + ' · 상한 ' + pctf(c.기준 * 100); },
+    '주차대수': function (c) { return '주차 ' + nf(c.값, 0) + '대 · 법정 ' + nf(c.기준, 0) + '대'; },
+    '85㎡ 이하 세대비': function (c) { return '85㎡ 이하 ' + pctf(c.값 * 100) + ' (기준 ' + pctf(c.기준 * 100) + ')'; },
+    '높이': function (c) { return '높이 ' + nf(c.값, 1) + 'm · 상한 ' + nf(c.기준, 1) + 'm'; },
+    '지상 층수': function (c) { return '지상 ' + nf(c.값, 0) + '층 · 상한 ' + nf(c.기준, 0) + '층'; },
+    '부대복리 법정 면적': function (c) { return '부대복리 ' + nf(c.값, 1) + '㎡ · 법정 ' + nf(c.기준, 1) + '㎡'; },
+    '비주거 주차 최고한도(설치제한지역)': function (c) { return '비주거 주차 ' + nf(c.값, 0) + '대 · 한도 ' + nf(c.기준, 0) + '대'; },
+    '조경': function (c) { return '조경 ' + nf(c.값, 0) + '㎡ · 법정 ' + nf(c.기준, 0) + '㎡'; },
+    '공개공지': function (c) { return '공개공지 ' + nf(c.값, 0) + '㎡ · 법정 ' + nf(c.기준, 0) + '㎡'; }
+  };
+  /* 대시보드에서 이미 보여 주는 항목(건폐율·용적률·주차·높이·층수)은 칩에서 빼 중복을 줄인다 */
+  var CHECK_SKIP_TOP = { '용적률': 1, '건폐율': 1, '주차대수': 1, '높이': 1, '지상 층수': 1 };
+
+  function confirmedHtml(rr, imp, l, alt, site) {
+    var chips = [];
+    if (rr && rr.검산) {
+      rr.검산.forEach(function (c) {
+        if (CHECK_SKIP_TOP[c.항목]) return;
+        if (c.판정 !== '적합' && c.판정 !== '부적합') return;
+        if (/비주거 주차/.test(c.항목) && !(+c.값) && !(+c.기준)) return;
+        var t = CHECK_FMT[c.항목] ? CHECK_FMT[c.항목](c) : (c.항목 + ' ' + vstr(c.값) + ' / 기준 ' + vstr(c.기준));
+        chips.push('<span class="v2-cf' + (c.판정 === '적합' ? '' : ' bad') + '">' + okIco(c.판정 === '적합') + '<span>' + esc(t) + '</span></span>');
+      });
+    }
+    var items = ((imp && imp.items) || []).filter(function (it) { return it.tone !== 'stop'; });
+    items.sort(function (a, b) { var w = { hit: 0, warn: 1, ok: 2, na: 3 }; return (w[a.tone] == null ? 9 : w[a.tone]) - (w[b.tone] == null ? 9 : w[b.tone]); });
+    var impHtml = items.map(function (it) {
+      var name = it.id === 'eduLimit' ? '설치제한시설' : (it.label || IMP_SHORT[it.id] || '');
+      var long = it.label || name;
+      var line = impactShort(it, alt, site);
+      var showLine = line && line !== '—' && String(line).length <= 48;
+      return '<span class="v2-impb t-' + esc(it.tone || 'na') + '" title="' + esc(long + (it.detail ? ' — ' + it.detail : '') + (it.basis ? ' · ' + it.basis : '')) + '"><b>' + esc(name) + '</b> ' + esc(cleanUi(it.status)) + (showLine ? ' <i>' + esc(cleanUi(line)) + '</i>' : '') + '</span>';
     }).join('');
+    var notes = ((imp && imp.warnings) || []).slice();
+    var bad = rr ? rr.검산.filter(function (c) { return c.판정 === '부적합'; }).length : 0;
+    if (bad) notes.unshift('검산 부적합 ' + bad + '건 — 아래 상세 ② 검산표에서 확인');
+    var noteHtml = notes.length ? '<ul class="v2-notes">' + notes.map(function (w) { return '<li>' + esc(cleanUi(w)) + '</li>'; }).join('') + '</ul>' : '';
+    if (!chips.length && !impHtml && !noteHtml) return '';
+    return '<div class="v2-conf">' +
+      (chips.length ? '<div class="v2-sec-h"><b>법정 기준 충족</b></div><div class="v2-chips">' + chips.join('') + '</div>' : '') +
+      (impHtml ? '<div class="v2-sec-h"><b>영향평가 · 인허가 대상 여부</b></div><div class="v2-improw">' + impHtml + '</div>' : '') +
+      noteHtml + '</div>';
+  }
+
+  /* ── 도면 설계 시 고려사항 — 도면(배치·평면·단면)이 있어야 확인할 항목 ── */
+  var CK_ICO = {
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
+    setback: '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><rect x="7.5" y="7.5" width="9" height="9" rx="1" stroke-dasharray="2.4 2"/><path d="M12 5.5v2M12 16.5v2M5.5 12h2M16.5 12h2"/>',
+    road: '<path d="M8.5 3.5L5.5 20.5M15.5 3.5l3 17M12 4v2.6M12 10.7v2.6M12 17.4v2.6"/>',
+    height: '<path d="M4 20.5h16M7 20.5V9.5l5-4 5 4v11"/><path d="M12 8v8M9.5 10.5L12 8l2.5 2.5"/>',
+    fire: '<path d="M12 3.2l7.5 2.9v5.4c0 4.4-3 8.1-7.5 9.3-4.5-1.2-7.5-4.9-7.5-9.3V6.1L12 3.2z"/><path d="M12 8.2c1.6 1.8 2.6 3 2.6 4.8a2.6 2.6 0 11-5.2 0c0-1 .5-1.8 1.2-2.6.2 1 .7 1.5 1.2 1.8-.2-1.4-.1-2.6.2-4z"/>',
+    flood: '<path d="M3 8.5c2.2-1.8 4.3-1.8 6.5 0s4.3 1.8 6.5 0 4.3-1.8 6.5 0M3 13.5c2.2-1.8 4.3-1.8 6.5 0s4.3 1.8 6.5 0 4.3-1.8 6.5 0M3 18.5c2.2-1.8 4.3-1.8 6.5 0s4.3 1.8 6.5 0 4.3-1.8 6.5 0"/>',
+    heritage: '<path d="M4 21h16M6 21V10M10 21V10M14 21V10M18 21V10M3.5 10h17L12 4l-8.5 6z"/>',
+    plane: '<path d="M21 12l-7.4 1.1-2.7 5.8h-1.7l1.1-5.5-4.2.6-1.5 2h-1.2l.7-3-.7-3h1.2l1.5 2 4.2.6-1.1-5.5h1.7l2.7 5.8L21 12z"/>',
+    renew: '<path d="M20 12a8 8 0 10-2.4 5.7M20 5.5v5h-5"/>',
+    leaf: '<path d="M5 19c0-8 5-13 14-14 0 9-4 14-12 14H5z"/><path d="M5 19l7-7"/>',
+    scale: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-2.5 6h5L5 7zM19 7l-2.5 6h5L19 7z"/>',
+    traffic: '<rect x="6" y="3.5" width="12" height="14.5" rx="3"/><path d="M6 10h12M9 18.5v2M15 18.5v2M9 7h.01M15 7h.01"/>',
+    park: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 17V8h4a2.8 2.8 0 010 5.6h-4"/>',
+    review: '<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 11h6M9 14.5h6M9 7.8h3"/>',
+    doc: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/>',
+    school: '<path d="M3 10l9-5 9 5-9 5-9-5z"/><path d="M7 12.5v4.5c2.8 1.8 7.2 1.8 10 0v-4.5M21 10v6"/>',
+    zone: '<path d="M4 7l8-3.5L20 7v10l-8 3.5L4 17V7z"/><path d="M4 7l8 3.5L20 7M12 10.5V20.5"/>',
+    default: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 15.8v.4"/>'
+  };
+  function ckIcon(name) {
+    return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (CK_ICO[name] || CK_ICO.default) + '</svg>';
+  }
+
+  function stopToCheck(st, ctx) {
+    var id = st.ruleId || '', r = String(st.reason || '');
+    if (id === 'R-LAW-05') {
+      var m = /너비\s*([\d.]+)m\s*이상\s*도로에\s*([\d.]+)m\s*이상\s*접도/.exec(r);
+      var line = m ? ('너비 ' + m[1] + 'm 이상 도로에 ' + m[2] + 'm 이상 접도') : '도로 폭·접도 길이 — 배치도에서 확인';
+      if (ctx.roadWidth) line += ' (전면 도로 ' + ctx.roadWidth + 'm)';
+      return { key: 'road', ord: 1, ico: 'road', cat: '배치', title: '접도 · 건축선', line: line };
+    }
+    if (id === 'R-LAW-06') {
+      var m6 = /건축선\s*(?:건축선\s*)?([\d.]+m)\s*\/\s*인접대지경계선\s*([\d.]+m)/.exec(r);
+      return { key: 'setback', ord: 2, ico: 'setback', cat: '배치', title: '대지 안의 공지', line: m6 ? ('건축선 ' + m6[1] + ' · 인접대지경계선 ' + m6[2] + ' 이격') : '건축선·인접대지경계선 이격 — 배치도에서 확인' };
+    }
+    if (id === 'R-LAW-07') {
+      if (/가로구역/.test(r)) {
+        return { key: 'street', ord: 4, ico: 'height', cat: '높이', title: '가로구역 최고높이', line: ctx.heightLimit ? ('가로구역 최고높이 ' + ctx.heightLimit + 'm 이하') : '가로구역별 최고높이 고시 — 높이 계획에 반영' };
+      }
+      var m7 = /높이\s*([\d.]+)m\s*>\s*17m\s*→\s*([\d.]+)m\s*이상/.exec(r);
+      return { key: 'sun', ord: 3, ico: 'sun', cat: '배치', title: '일조권 사선제한', line: m7 ? ('높이 ' + m7[1] + 'm → 정북 이격 ' + m7[2] + 'm 이상') : '정북방향 이격 · 채광창 — 배치·단면에서 확인' };
+    }
+    if (id === 'R-LAW-09') {
+      var ma = /방화구획\s*([\d,]+㎡)\s*이내/.exec(r);
+      var mb = /의무 후보:\s*([^/.]+)/.exec(r);
+      var bits = [];
+      if (ma) bits.push('방화구획 ' + ma[1] + ' 이내');
+      if (mb) bits.push(mb[1].split('/')[0].replace(/→/g, ' ').replace(/\s+/g, ' ').trim());
+      return { key: 'fire', ord: 5, ico: 'fire', cat: '도면', title: '피난 · 방화', line: bits.length ? bits.join(' · ') : '피난계단·방화구획 — 평면·단면에 반영' };
+    }
+    if (id === 'R-LAW-01') {
+      if (/서울도심/.test(r)) return { key: 'zoneLimit', ord: 11, ico: 'scale', cat: '조례·고시', title: '용도지역 상한', line: '서울도심 해당 시 상한 적용 — 조례 별표5 확인' };
+      return { key: 'zoneLimit', ord: 11, ico: 'scale', cat: '조례·고시', title: '지자체 조례 상한', line: ctx.regionText + ' 조례 건폐율·용적률 상한 — 서울 기준 잠정' };
+    }
+    if (id === 'R-LAW-02') {
+      var dm = /(\d{4}-\d{2}-\d{2})까지/.exec(r);
+      var l2 = /서울 외|경기|지역이/.test(r) ? (ctx.regionText + ' 한시 용적률 완화 조례·부칙 확인')
+        : ((dm ? dm[1] + '까지 · ' : '') + '한시 완화 운영기준 고시 확인');
+      return { key: 'relief', ord: 10, ico: 'scale', cat: '조례·고시', title: '한시 용적률 완화', line: l2 };
+    }
+    if (id === 'R-LAW-08') {
+      return { key: 'landscape', ord: 9, ico: 'leaf', cat: '조례·고시', title: '조경 · 공개공지', line: ctx.regionText + ' 조례 비율 — 조경 15%·공개공지 10%는 서울 기준' };
+    }
+    if (id === 'R-LAW-10') {
+      return { key: 'parkzone', ord: 12, ico: 'park', cat: '조례·고시', title: '부설주차장 설치제한지역', line: /경기|서울 외|지역이/.test(r) ? (ctx.regionText + ' 주차장 조례 법정 기준 확인') : '설치제한지역(별표3) 적용·예외 — 주차계획에 반영' };
+    }
+    if (id === 'R-LAW-12') {
+      return { key: 'review', ord: 13, ico: 'review', cat: '조례·고시', title: '건축위원회 심의', line: ctx.regionText + ' 심의 조례 문턱 확인' };
+    }
+    if (id === 'R-LAW-15') {
+      return { key: 'redev', ord: 14, ico: 'renew', cat: '절차', title: '정비사업 절차 · 동의율', line: '정비구역·동의율·노후도 실사 — 사업 방식에 반영' };
+    }
+    if (id === 'R-LAW-13') {
+      if (/재해영향평가/.test(r)) {
+        return { key: 'disaster', ord: 7, ico: 'flood', cat: '인허가', title: '재해영향평가', line: '대상 여부 — 입지·지자체 협의로 확인' + (ctx.watercourse ? ' · 하천 ' + ctx.watercourse : '') };
+      }
+      if (/교통영향평가/.test(r)) {
+        return { key: 'traffic-b', ord: 8, ico: 'traffic', cat: '인허가', title: '교통영향평가 대상 범위', line: '용도별 면적 배분에 따라 대상 여부 확정' };
+      }
+      if (/설치제한시설/.test(r)) {
+        return { key: 'edulimit', ord: 16, ico: 'school', cat: '인허가', title: '교육환경보호구역 설치제한시설', line: '숙박 전환·부대시설 — 교육감 협의·지역위원회 심의' };
+      }
+      var head = r.split(':')[0] || r;
+      var act = r.split(':').slice(1).join(':').trim();
+      var kind = head.split('—')[0].trim();
+      var name = head.split('—').slice(1).join('—').replace(/\([^)]*\)/g, '').trim() || kind;
+      var ico = /문화재/.test(r) ? 'heritage' : /비행/.test(r) ? 'plane' : /정비구역/.test(r) ? 'renew' : /개발제한/.test(r) ? 'leaf' : /하천|수변/.test(r) ? 'flood' : /경관|고도/.test(r) ? 'height' : 'zone';
+      var actS = act.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').replace(/\s*확인\.?$/, '').replace(/\s*검토\.?$/, '').trim();
+      if (actS.length > 44) actS = actS.split(/[·,]/)[0].trim();
+      var kindTitle = { '문화재': '문화재 보존지역', '비행안전구역': '비행안전구역', '정비구역': '정비구역', '개발제한구역': '개발제한구역', '수변·하천': '하천 · 수변', '경관·고도지구': '경관 · 고도지구', '군사시설보호구역': '군사시설보호구역', '방재지구': '방재지구', '지구단위계획구역': '지구단위계획구역' }[kind] || kind;
+      return { key: 'overlay:' + kind + ':' + name, ord: 6, ico: ico, cat: '입지', title: kindTitle, line: name + (actS ? ' · ' + actS : '') };
+    }
+    return null;
+  }
+
+  function checklistOf(alt, l, imp, site) {
+    var H = planHook(), inp = null, rr = null;
+    try { if (H && PA && PA.compute) { inp = H.toInput(); if (inp.대지면적 > 0 && inp.타입.length) rr = PA.compute(inp); } } catch (e) {}
+    var surr = (site && site.surroundings) || {};
+    var wc = (surr.watercourses || [])[0];
+    var ctx = {
+      roadWidth: site && site.roadWidth != null ? site.roadWidth : null,
+      heightLimit: (inp && inp.기준 && inp.기준.높이상한 != null) ? inp.기준.높이상한 : (site && site.heightLimit != null ? site.heightLimit : null),
+      watercourse: wc ? (wc.name + (wc.distance != null ? ' ' + wc.distance + 'm' : '')) : '',
+      regionText: String((site && site.sido) || '').replace(/특별시$|광역시$|도$/, '') || '지자체'
+    };
+    var items = [], seen = {};
+    function add(it) { if (!it || seen[it.key]) return; seen[it.key] = 1; items.push(it); }
+    ((l && l.stops) || []).forEach(function (st) { add(stopToCheck(st, ctx)); });
+    (site && site.stopFields || []).forEach(function (sf) {
+      if (sf.id === 'roadWidth' && !seen.road) add({ key: 'road', ord: 1, ico: 'road', cat: '배치', title: '접도 · 건축선', line: '전면 도로 폭·접도 길이 — 배치도에서 확인' });
+      else if (sf.id === 'heightLimit' && !seen.street) add({ key: 'street', ord: 4, ico: 'height', cat: '높이', title: '가로구역 최고높이', line: '가로구역별 최고높이 고시 — 높이 계획에 반영' });
+      else if (sf.id === 'useAprDay') add({ key: 'age', ord: 15, ico: 'doc', cat: '자료', title: '건축물 사용승인일', line: '건축물대장 사용승인일 — 경과연수·재건축 판단' });
+      else if (sf.id === 'districtUnitDetail') add({ key: 'district', ord: 10, ico: 'zone', cat: '조례·고시', title: '지구단위계획 지침', line: '건폐율·용적률·높이·층수 고시값 확인' });
+      else if (sf.id === 'zones') add({ key: 'zones', ord: 16, ico: 'zone', cat: '자료', title: '용도지역', line: '용도지역 지정현황 확인' });
+      else if (sf.id === 'zoneAreas') add({ key: 'zoneAreas', ord: 16, ico: 'zone', cat: '자료', title: '복수 용도지역 면적', line: '구역별 편입면적 — 용적률 가중평균 계산' });
+    });
+    ((imp && imp.items) || []).forEach(function (it) {
+      if (it.id === 'disaster' && it.tone === 'stop' && !seen.disaster) add({ key: 'disaster', ord: 7, ico: 'flood', cat: '인허가', title: '재해영향평가', line: '대상 여부 — 입지·지자체 협의로 확인' + (ctx.watercourse ? ' · 하천 ' + ctx.watercourse : '') });
+      if (it.id === 'traffic' && it.tone === 'stop' && !seen['traffic-b']) add({ key: 'traffic-b', ord: 8, ico: 'traffic', cat: '인허가', title: '교통영향평가 대상 범위', line: '용도별 면적 배분에 따라 대상 여부 확정' });
+    });
+    if (rr && rr.검산) {
+      var hasHeightChk = rr.검산.some(function (c) { return (c.항목 === '높이' || c.항목 === '지상 층수') && c.판정 === '미입력' && c.기준 == null; });
+      if (hasHeightChk) add({ key: 'heightcap', ord: 10, ico: 'height', cat: '조례·고시', title: '높이 · 층수 상한', line: '정비계획·지구단위 고시 상한 — 높이·층수 계획에 반영' });
+      var hasLease = rr.검산.some(function (c) { return c.항목 === '의무임대' && c.판정 === '미입력'; });
+      if (hasLease) add({ key: 'lease', ord: 10, ico: 'scale', cat: '조례·고시', title: '의무임대 · 상한세대수', line: '상한세대수(고시) 기준 의무임대·소형주택 비율 확인' });
+    }
+    items.sort(function (a, b) { return (a.ord || 99) - (b.ord || 99); });
+    return items;
+  }
+
+  function checklistHtml(alt, l, imp, site) {
+    var items = checklistOf(alt, l, imp, site);
+    if (!items.length) return '';
+    var rows = items.map(function (it) {
+      return '<li class="v2-ck"><span class="v2-ck-ico" aria-hidden="true">' + ckIcon(it.ico) + '</span>' +
+        '<div class="v2-ck-b"><div class="v2-ck-h"><span class="v2-ck-tag">' + esc(it.cat) + '</span><b>' + esc(it.title) + '</b></div>' +
+        '<p>' + esc(it.line) + '</p></div></li>';
+    }).join('');
+    return '<section class="v2-dwg" id="p3Checklist">' +
+      '<div class="v2-sec-h"><b>도면 설계 시 고려사항</b><span>배치·평면·단면이 나오면 확인·반영</span><span class="v2-sec-n">' + items.length + '항목</span></div>' +
+      '<ul class="v2-cklist">' + rows + '</ul></section>';
+  }
+
+  /* ── 결과 요약 제목 옆 A·B·C 탭 + 이 안으로 개요 채우기 버튼 ─────── */
+  function resHeadHtml() {
+    var r = P3.result, cur = curAlt();
+    var tabs = ['A', 'B', 'C'].map(function (k) {
+      var has = !!(r && r.alternatives && r.alternatives[k]);
+      return '<button type="button" role="tab" class="v2-alttab" data-p3alt="' + k + '" aria-selected="' + (k === cur) + '"' + (has ? '' : ' disabled') + '>' + k + '안</button>';
+    }).join('');
+    var apply = (r && r.alternatives && r.alternatives[cur]) ? '<button type="button" class="btn sm p3s-apply" data-applyalt="' + cur + '">이 안으로 개요 채우기 →</button>' : '';
+    return { tabs: tabs, apply: apply };
+  }
+
+  /* ── 4단계 — 결과 요약 (선택한 안 하나만) ────────────────────────── */
+  function siteStopHtml(s) {
+    return '<li class="v2-stop"><div class="v2-stop-h"><span class="v2-b st-stop">자료 확인</span> <span class="v2-stop-tag">' + esc(s.tag || '') + '</span> <span class="v2-stop-axis">' + esc(s.axisName || ('축 ' + (s.axis || ''))) + '</span></div>' +
+      '<div class="v2-stop-r"><b>' + esc(s.label || s.field || '') + '</b> — ' + esc(cleanUi(s.reason || '')) + '</div></li>';
   }
 
   function resultTopHtml() {
     var r = P3.result; var H = planHook();
-    if (!r || !H) return '<p class="v2-none">아직 결과가 없습니다 — 1단계에서 예시 필지나 지번을 넣고 3안을 만들어 보세요.</p>';
+    if (!r || !H) return '<p class="v2-none">아직 결과가 없습니다 — 1단계에서 예시 필지나 지번을 넣어 보세요.</p>';
     var k = curAlt();
     var alt = (r.alternatives && (r.alternatives[k] || r.alternatives.A)) || {};
     var p = alt.plan || {};
@@ -1419,99 +1889,62 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     var caps = r.caps || {};
     var inp = null, rr = null;
     try { inp = H.toInput(); if (PA && inp.대지면적 > 0 && inp.타입.length) rr = PA.compute(inp); } catch (e) {}
-    var bad = rr ? rr.검산.filter(function (c) { return c.판정 === '부적합'; }).length : null;
-    var STD_ROW = function (c) { return /고시|조례.*비율을 넣으면|기준용적률\(고시/.test(c.비고 || ''); };
-    var na = rr ? rr.검산.filter(function (c) { return c.판정 === '미입력' && !STD_ROW(c); }).length : null;
-    var nstd = rr ? rr.검산.filter(function (c) { return c.판정 === '미입력' && STD_ROW(c); }).length : null;
-    var okc = rr ? rr.검산.filter(function (c) { return c.판정 === '적합'; }).length : null;
-    var unitWord = p.unitWord || p.unitsKind || '세대';
-    var kpi = function (label, val, unit) { return '<div><dt>' + esc(label) + '</dt><dd>' + val + (unit ? '<u>' + esc(unit) + '</u>' : '') + '</dd></div>'; };
-    var kpis = '';
-    if (rr) {
-      var scale = [inp.지하층수 ? '지하 ' + inp.지하층수 : '', inp.지상층수 ? '지상 ' + inp.지상층수 : '', inp.높이 ? nf(inp.높이, 1) + 'm' : ''].filter(Boolean).join('·') || '—';
-      kpis += kpi('용적률', pctf(rr.용적률 * 100));
-      kpis += kpi('건폐율', pctf(rr.건폐율 * 100));
-      kpis += kpi(unitWord, nf(rr.세대수, 0));
-      kpis += kpi('지상 연면적', nf(rr.지상연면적, 0), '㎡');
-      kpis += kpi('지하 연면적', nf(rr.지하연면적, 0), '㎡');
-      kpis += kpi('규모', esc(scale));
-      kpis += kpi('주차 계획/법정', nf(rr.주차.총주차, 0) + ' / ' + nf(rr.주차.법정공동 + rr.주차.법정근생 + rr.주차.법정노유자, 0), '대');
-    } else {
-      kpis += kpi('용적률', pctf(p.far)) + kpi('건폐율', pctf(p.bcr)) + kpi(unitWord, nf(p.units, 0)) + kpi('연면적', nf(p.gfa, 0), '㎡') + kpi('규모', '지상 ' + esc(p.floors) + '·지하 ' + esc(p.basements)) + kpi('주차', nf(p.park && p.park.plan, 0) + ' / ' + nf(p.park && p.park.law, 0), '대') + kpi('심의·영향', (alt.thresholds ? alt.thresholds.reviewHitCount : '—') + '건');
-    }
-    var ls = (l && l.summary) || (alt.rlawDigest && alt.rlawDigest.summary) || {};
-    var lawRow = '<div class="v2-rt-brow"><span class="v2-rt-bgl">법령 16규칙</span>' +
-      '<span class="v2-b st-pass">PASS ' + (ls.pass || 0) + '</span><span class="v2-b st-fail">FAIL ' + (ls.fail || 0) + '</span>' +
-      '<span class="v2-b st-stop">STOP ' + (ls.stop || 0) + '</span><span class="v2-b st-na">NA ' + (ls.na || 0) + '</span>' +
-      '<span class="v2-badges p3s-badges" style="padding:0;margin:0">' + (l ? badgesHtml(l) : '') + '</span></div>';
-    var impRow = '<div class="v2-rt-brow"><span class="v2-rt-bgl">영향평가·설치제한</span>' +
-      (imp.items || []).map(function (it) { return '<span class="v2-impb t-' + esc(it.tone || 'na') + '" title="' + esc(it.detail || '') + '"><b>' + esc(IMP_SHORT[it.id] || it.label) + '</b> ' + esc(it.status) + '</span>'; }).join('') + '</div>';
-    var flags = (imp.siteFlags || []).map(function (f) {
-      return '<span class="v2-flag t-' + esc(f.tone || 'ok') + '" title="' + esc((f.detail || '') + (f.basis ? ' · ' + f.basis : '')) + '"><b>' + esc(f.kind || '') + '</b> ' + esc(f.label || '') + ' <i>' + esc(f.status || '') + '</i></span>';
-    }).join('');
-    var warns = (imp.warnings || []).slice();
-    if (bad) warns.unshift('검산 부적합 ' + bad + '건 — 상세 ② 검산표에서 확인');
-    var stopCnt = l ? (l.stops || []).length : 0;
-    if (stopCnt) warns.push('R-LAW 안전 멈춤 ' + stopCnt + '건 — 상세 ④에서 확인');
-    var warnHtml = warns.length ? '<ul class="v2-warns">' + warns.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' : '';
-    var chk = rr ? '<p class="v2-chk">검산 <b>적합 ' + okc + '</b> · <span class="' + (bad ? 'no' : '') + '">부적합 ' + bad + '</span>' + (na ? ' · <span class="no">미입력 ' + na + '</span>' : '') + (nstd ? ' · 기준 미확인 ' + nstd : '') + '</p>' : '';
     var tu = site.targetUse || (P3.site && P3.site.targetUse) || '';
     var mismatch = (tu === 'kic' || tu === 'neighborhood') ? '지식산업센터·근린생활 — 검산(주차·세대비)은 공동주택 기준'
       : (tu === 'officetel' ? '오피스텔 — 주차 법정은 공동주택 기준' : '');
+    var flags = (imp.siteFlags || []).map(function (f) {
+      var st = (f.status && f.status !== '확인') ? ' <i>' + esc(f.status) + '</i>' : '';
+      var kd = f.kind || '입지', lb = f.label || '';
+      var tx = lb.indexOf(kd) >= 0 ? esc(lb) : '<b>' + esc(kd) + '</b> ' + esc(lb);
+      return '<span class="v2-sflag t-' + esc(f.tone || 'ok') + '" title="' + esc((f.detail || '') + (f.basis ? ' · ' + f.basis : '')) + '">' + tx + st + '</span>';
+    }).join('');
     return '<div class="v2-rt-head"><div>' +
-        '<div class="v2-kick"><span class="dot"></span>기획단계 · 결과 요약</div>' +
         '<h3 class="v2-rt-title">' + esc(alt.name || ('안 ' + k)) + '</h3>' +
         '<p class="v2-rt-sub">' + esc(site.jibun || site.address || '') + (caps.rlawZoneText ? ' · ' + esc(caps.rlawZoneText) : '') + (site.targetUseLabel ? ' · ' + esc(site.targetUseLabel) : '') + ' · 기준일 ' + esc(V2.baseDate) + (caps.reliefApplied ? ' · 한시완화' : '') + (caps.provisional ? ' · 잠정(비서울)' : '') + '</p>' +
-      '</div>' +
-      '<div class="v2-rt-act">' +
-        ['A', 'B', 'C'].map(function (kk) { return '<button type="button" class="p3s-altbtn" data-p3alt="' + kk + '" aria-pressed="' + (kk === k) + '">' + kk + '안</button>'; }).join('') +
-        '<button type="button" class="btn sm p3s-apply" data-applyalt="' + k + '">이 안으로 개요 채우기 →</button>' +
       '</div></div>' +
-      '<div class="v2-rt-kpis">' + kpis + '</div>' +
-      '<div class="v2-rt-badges">' + lawRow + impRow + '</div>' +
+      (flags ? '<div class="v2-siteflags">' + flags + '</div>' : '') +
+      dashHtml(p, rr, inp, caps) +
+      confirmedHtml(rr, imp, l, alt, site) +
       (mismatch ? '<p class="p3s-warn">' + esc(mismatch) + '</p>' : '') +
-      '<div class="v2-rt-imp"><div class="v2-altpick-h"><b>입지·설치제한</b></div>' +
-        '<div class="v2-imp-grid">' + impactCardsHtml(imp, alt, site) + '</div>' +
-        (flags ? '<div class="v2-flags">' + flags + '</div>' : '') + '</div>' +
-      warnHtml + chk;
+      checklistHtml(alt, l, imp, site);
   }
 
   function detailHtml() {
     var r = P3.result; if (!r) return '';
     var k = curAlt();
+    var site = r.site || P3.site || {};
     var a = (r.alternatives && (r.alternatives[k] || r.alternatives.A)) || {};
-    var l = liveRlaw(a, k, r.site || P3.site || {}) || a.rlaw; if (!l) return '';
+    var l = liveRlaw(a, k, site) || a.rlaw; if (!l) return '';
     var s = l.summary || {};
     var stops = l.stops || [];
     var cards = l.cards || [];
     var order = { '확인필요': 0, '대상': 1, '비대상': 2 };
     var sorted = cards.slice().sort(function (x, y) { return (order[x.state] == null ? 9 : order[x.state]) - (order[y.state] == null ? 9 : order[y.state]); });
-    var siteStops = (P3.site && P3.site.stopFields) || [];
+    var siteStops = (site && site.stopFields) || [];
     var notes = [].concat((r.caps && r.caps.notes) || [], r.notes || []);
-    var html = '<details class="v2-det" id="p3DetLaw"><summary>상세 ④ R-LAW 16규칙 판정 · 안전 멈춤 ' + stops.length + '건 · 학습 카드 ' + cards.length + '장 · 기준 스냅샷</summary><div class="v2-detbody">';
-    html += '<div class="p3s-sum"><span class="v2-b st-pass">PASS ' + (s.pass || 0) + '</span><span class="v2-b st-fail">FAIL ' + (s.fail || 0) + '</span>' +
-      '<span class="v2-b st-stop">STOP ' + (s.stop || 0) + '</span><span class="v2-b st-na">NA ' + (s.na || 0) + '</span>' +
-      '<span class="p3s-sum-n">안전 멈춤 ' + stops.length + '건</span>' +
+    var html = '<details class="v2-det" id="p3DetLaw"><summary>상세 ④ 법령 판정 상세 · 학습 카드 ' + cards.length + '장 · 기준 스냅샷</summary><div class="v2-detbody">';
+    html += '<div class="p3s-sum"><span class="v2-b st-pass">적합 ' + (s.pass || 0) + '</span><span class="v2-b st-fail">불일치 ' + (s.fail || 0) + '</span>' +
+      '<span class="v2-b st-stop">설계 반영 ' + (s.stop || 0) + '</span><span class="v2-b st-na">해당 없음 ' + (s.na || 0) + '</span>' +
+      '<span class="p3s-sum-n">설계 단계 반영 ' + stops.length + '건</span>' +
       '<span class="p3s-sum-m">' + esc(a.name || '') + ' · 기준일 ' + esc(l.baseDate || V2.baseDate) + '</span></div>';
-    html += '<div class="p3s-badges v2-badges">' + badgesHtml(l) + '</div>';
-    if (l.snapshot && l.snapshot.lines && l.snapshot.lines.length) html += '<details class="v2-snap"><summary>기준 스냅샷 3줄 (기준 시점 · 상위법 버전 · 조례)</summary><ul>' + l.snapshot.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
-    var impAll = liveImpacts(a, k, r.site || P3.site || {});
+    if (l.snapshot && l.snapshot.lines && l.snapshot.lines.length) html += '<details class="v2-snap"><summary>기준 스냅샷 3줄 (기준 시점 · 상위법 버전 · 조례)</summary><ul>' + l.snapshot.lines.map(function (x) { return '<li>' + esc(cleanUi(x)) + '</li>'; }).join('') + '</ul></details>';
+    var impAll = liveImpacts(a, k, site);
     if (impAll && impAll.items && impAll.items.length) {
       html += '<details class="p3s-more" id="p3ImpDet"><summary>입지·설치제한 상세 — 자동 가늠 근거 (' + impAll.items.length + ')</summary><ul class="v2-stoplist">' + impAll.items.map(function (it) {
-        return '<li class="v2-imp-det"><div class="v2-stop-h"><b>' + esc(it.label) + '</b> <span class="v2-impb t-' + esc(it.tone || 'na') + '">' + esc(it.status) + '</span></div>' +
-          '<div class="v2-stop-r">' + esc(it.detail || '') + '</div>' + (it.basis ? '<div class="v2-stop-c">' + esc(it.basis) + '</div>' : '') + '</li>';
+        var stt = it.tone === 'stop' ? '설계 단계 검토' : cleanUi(it.status);
+        return '<li class="v2-imp-det"><div class="v2-stop-h"><b>' + esc(it.label) + '</b> <span class="v2-impb t-' + esc(it.tone || 'na') + '">' + esc(stt) + '</span></div>' +
+          '<div class="v2-stop-r">' + esc(cleanUi(it.detail || '')) + '</div>' + (it.basis ? '<div class="v2-stop-c">' + esc(cleanUi(it.basis)) + '</div>' : '') + '</li>';
       }).join('') + '</ul></details>';
     }
-    html += '<div class="p3s-block"><div class="p3s-bt">확인 필요 (안전 멈춤) <b>' + stops.length + '</b>건</div>' +
-      (stops.length ? '<ul class="v2-stoplist">' + stops.map(stopItemHtml).join('') + '</ul>' : '<p class="v2-none">안전 멈춤 항목이 없습니다.</p>') + '</div>';
+    html += '<div class="p3s-block"><div class="p3s-bt">설계 단계 반영 (도면·자료 확인) <b>' + stops.length + '</b>건</div>' +
+      (stops.length ? '<ul class="v2-stoplist">' + stops.map(function (st) { return stopItemHtml(st, true); }).join('') + '</ul>' : '<p class="v2-none">설계 단계 반영 항목이 없습니다.</p>') + '</div>';
     if (siteStops.length) html += '<details class="p3s-more" id="p3Stops"><summary>지번 조회에서 확인하지 못한 입력 ' + siteStops.length + '건</summary><ul class="v2-stoplist">' + siteStops.map(siteStopHtml).join('') + '</ul></details>';
-    html += '<div class="p3s-block"><div class="p3s-bt">학습 카드 <b>' + cards.length + '</b>장 <span>① 근거 법조문 · ② 단계 간 연계 이유 · ③ 확인 필요 포인트</span></div>' +
+    html += '<div class="p3s-block"><div class="p3s-bt">학습 카드 <b>' + cards.length + '</b>장 <span>① 근거 법조문 · ② 단계 간 연계 이유 · ③ 설계 시 확인 포인트</span></div>' +
       '<div class="p3s-cards">' + sorted.map(function (c, i) {
-        return '<details class="v2-cardx" data-cardid="' + esc(c.cardId || '') + '"' + ((c.state === '확인필요' || i === 0) ? ' open' : '') + '><summary>' + chipStateKr(c.state) + ' <code>' + esc(c.ruleId) + '</code> <b>' + esc(c.title || '') + '</b>' +
-          '<span class="v2-cid">' + esc(c.cardId || '') + '</span></summary>' + cardMiniHtml(c) + '</details>';
+        return '<details class="v2-cardx" data-cardid="' + esc(c.cardId || '') + '"' + ((c.state === '확인필요' || i === 0) ? ' open' : '') + '><summary>' + chipStateKr(c.state) + ' <b>' + esc(cleanUi(c.title || '')) + '</b></summary>' + cardMiniHtml(c, true) + '</details>';
       }).join('') + '</div></div>';
-    html += '<details class="p3s-more"><summary>R-LAW 16규칙 판정 상세 (' + ((l.rules || []).length) + ')</summary><div class="v2-rules">' + (l.rules || []).map(ruleHtml).join('') + '</div></details>';
-    if (notes.length) html += '<details class="p3s-more"><summary>계산 메모 (' + notes.length + ')</summary><p class="p3s-note">' + notes.map(esc).join('<br>') + '</p></details>';
+    html += '<details class="p3s-more"><summary>법령 판정 상세 (' + ((l.rules || []).length) + ')</summary><div class="v2-rules">' + (l.rules || []).map(function (rr) { return ruleHtml(rr, true); }).join('') + '</div></details>';
+    if (notes.length) html += '<details class="p3s-more"><summary>계산 메모 (' + notes.length + ')</summary><p class="p3s-note">' + notes.map(function (x) { return esc(cleanUi(x)); }).join('<br>') + '</p></details>';
     html += '</div></details>';
     return html;
   }
@@ -1548,11 +1981,14 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     P3.cardDirty = false;
   }
 
-  function ensureAltPick() {
-    var slot = document.getElementById('p3AltSlot4'); if (!slot) return;
-    var sig = altSig();
-    if (slot.dataset.sig === sig && !P3.altDirty) return;
-    slot.dataset.sig = sig; slot.innerHTML = altPickHtml(); P3.altDirty = false;
+  function ensureResHead() {
+    var tabsEl = document.getElementById('p3AltTabs'), applyEl = document.getElementById('p3ApplySlot');
+    if (!tabsEl && !applyEl) return;
+    var sig = curAlt() + '|' + (P3.result && P3.result.alternatives ? Object.keys(P3.result.alternatives).join('') : '');
+    var h = resHeadHtml();
+    if (tabsEl && tabsEl.dataset.sig !== sig) { tabsEl.innerHTML = h.tabs; tabsEl.dataset.sig = sig; }
+    if (applyEl && applyEl.dataset.sig !== sig) { applyEl.innerHTML = h.apply; applyEl.dataset.sig = sig; }
+    P3.altDirty = false;
   }
 
   function ensureResult() {
@@ -1561,8 +1997,14 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     var sig = resSig();
     if (top.dataset.sig === sig && sup.dataset.sig === sig && !P3.resDirty) return;
     top.dataset.sig = sig; sup.dataset.sig = sig;
+    var k = curAlt(), prev = top.dataset.alt || '';
     top.innerHTML = resultTopHtml();
     sup.innerHTML = detailHtml();
+    top.dataset.alt = k;
+    if (prev && prev !== k) {
+      top.classList.remove('v2-swap'); void top.offsetWidth; top.classList.add('v2-swap');
+      setTimeout(function () { try { top.classList.remove('v2-swap'); } catch (e) {} }, 700);
+    }
     P3.resDirty = false;
   }
 
@@ -1578,7 +2020,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
       }
     }
     ensureCard();
-    ensureAltPick();
+    ensureResHead();
     ensureResult();
   }
 
@@ -1859,7 +2301,7 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
   };
   V2.P3 = P3; V2.EX = EX; V2.clearSite = clearSite; V2.liveImpacts = liveImpacts; V2.impactShort = impactShort; V2.altMetrics = altMetrics; V2.liveRlaw = liveRlaw;
   V2.lookup = doLookup; V2.runPlan3 = generateABC; V2.generate = generateABC; V2.applyAlt = applyAltToProject; V2.pickMock = pickMock; V2.runExcelReview = runExcelReview;
-  V2.curAlt = curAlt; V2.resultTopHtml = resultTopHtml; V2.detailHtml = detailHtml; V2.altPickHtml = altPickHtml; V2.planCardHtml = planCardHtml;
+  V2.curAlt = curAlt; V2.resultTopHtml = resultTopHtml; V2.detailHtml = detailHtml; V2.altPickHtml = altPickHtml; V2.planCardHtml = planCardHtml; V2.pickAlt = pickAlt; V2.checklistOf = checklistOf; V2.cleanUi = cleanUi;
   V2.engines = { rex: REX.VERSION, rlaw: RLAW.VERSION, plan3: P3E.VERSION };
   window.ReviewV2 = V2;
 })();
