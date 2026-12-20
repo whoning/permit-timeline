@@ -1271,7 +1271,8 @@ ul.v2-cells{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--sw-mut
     if (inp.조경계획 != null) { p.land = inp.조경계획; p.landRate = inp.대지면적 ? inp.조경계획 / inp.대지면적 * 100 : p0.landRate; }
     if (inp.기준 && inp.기준.조경법정 != null) p.landLawPct = inp.기준.조경법정 * 100;
     if (inp.공개공지계획 != null) { p.pub = inp.공개공지계획; p.pubRate = inp.대지면적 ? inp.공개공지계획 / inp.대지면적 * 100 : p0.pubRate; }
-    if (rr.주차) p.park = { law: rr.주차.법정공동 + rr.주차.법정근생 + rr.주차.법정노유자, plan: rr.주차.총주차, ground: p0.park ? p0.park.ground : 0, under: Math.max(0, rr.주차.총주차 - (p0.park ? p0.park.ground : 0)), disabled: rr.주차.법정장애인, ev: rr.주차.법정전기차 };
+    // 주차: 공동주택·주상복합·오피스텔은 입력값(PA.compute)이 Plan3와 같은 기준. 지식산업센터·근린생활은 규모검토 검산이 공동주택 기준이라 Plan3의 용도별 법정 주차(지산 제조형 350㎡ 등)를 유지한다.
+    if (rr.주차 && alt && alt.archKey !== 'kic' && alt.archKey !== 'neighborhood') p.park = { law: rr.주차.법정공동 + rr.주차.법정근생 + rr.주차.법정노유자, plan: rr.주차.총주차, ground: p0.park ? p0.park.ground : 0, under: Math.max(0, rr.주차.총주차 - (p0.park ? p0.park.ground : 0)), disabled: rr.주차.법정장애인, ev: rr.주차.법정전기차 };
     return p;
   }
 
